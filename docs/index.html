@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>N₂ 光谱温度诊断 · OES</title>
+<style>
+:root{--ink:#182a3e;--muted:#536778;--line:#d8e3e6;--accent:#076373;--soft:#e3f4f2;--warm:#d49037}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f2f5f6;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+.wrap{width:min(1140px,94vw);margin:auto}header{background:#142942;color:white}
+nav,.row,.summary,.tabs,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,.row,.bar{justify-content:space-between}nav{min-height:66px;padding:12px 0}
+nav strong{display:flex;align-items:center;gap:10px;font-size:18px}nav b{color:#91ede5}
+a{color:var(--accent);text-decoration:none}nav a{color:#a5f4f3}a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,34px);margin:4px 0;letter-spacing:-.04em}
+h2{font-size:19px}h3{font-size:15px}.eyebrow{color:var(--accent);font:bold 12px ui-monospace,monospace;letter-spacing:.1em}
+.muted,small{color:var(--muted);font-size:13px}.lead{padding:28px 0 21px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px;min-width:0}
+button,select,input{font:inherit}button,select{color:inherit;border:1px solid #b7cbce;background:#fff;padding:7px 11px;border-radius:7px;cursor:pointer}
+button:hover,button[aria-pressed=true],tr.selected td{background:var(--soft);color:var(--accent)}
+button[aria-pressed=true]{border-color:var(--accent);font-weight:bold}
+button:focus-visible,select:focus-visible{outline:3px solid #dda356}
+.summary{margin:16px 0;gap:30px}.stat{font:bold 25px/1.15 ui-monospace,monospace;display:block;margin-top:4px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:1.18fr 1fr;gap:25px;margin:19px 0 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:9px 7px;border-bottom:1px solid #e1e9eb}th{font-weight:500;color:var(--muted);font-size:13px}
+td:first-child,th:first-child{text-align:left}td button{padding:2px 5px;font-size:14px;border:none;background:transparent}
+.scroll{overflow-x:auto}.plot{min-width:0}.plot svg{width:100%;display:block}.plot text{font:12px ui-monospace,monospace;fill:var(--muted)}
+.note{margin-top:15px;padding:12px 15px;border-left:3px solid var(--warm);background:#fcf7ee;color:#59462c;font-size:14px}
+.secondary{display:grid;grid-template-columns:1.45fr 1fr;gap:24px;margin-top:20px}.box{background:#eff7f8;padding:18px;border-radius:9px;min-width:0}
+.box .summary{gap:15px;justify-content:space-between}.box b{font-size:21px}input[type=range]{width:100%;accent-color:var(--accent)}
+footer{font-size:13px;color:var(--muted);padding:0 0 26px}.tabs{gap:6px}.tabs button{font-size:14px}
+details{margin-top:12px;color:var(--muted);font-size:14px}summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details p{padding:7px 0}#status{margin-top:8px}#point{margin-top:10px;color:var(--accent);font-weight:500}
+@media(max-width:850px){.grid,.secondary{grid-template-columns:1fr;gap:16px}.summary{gap:18px}.card{padding:16px}.plot{max-width:620px;width:100%;margin:auto}}
+@media(max-width:520px){body{font-size:14px}.card{padding:14px 11px}.stat{font-size:20px}.tabs button{font-size:13px;padding:7px}
+nav strong{font-size:16px}.lead{padding:19px 0}.summary{justify-content:space-between;gap:9px}.muted,small{font-size:12px}
+td,th{padding:8px 4px;font-size:12px}td button{padding:2px 0;font-size:12px}h2{font-size:17px}.box{padding:13px}}
+</style>
+</head>
+<body>
+<header><nav class="wrap">
+<strong><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true"><path d="M0 25h5l4-8 3 8h4l4-15 3 15h6L34 2l4 23h6" fill="none" stroke="#8fe6dc" stroke-width="2.6" stroke-linejoin="round"/></svg><b>N₂</b> 光谱温度诊断</strong>
+<a href="https://github.com/hanxoia/plasma-spectroscopy-ai">GitHub · 复现代码 ↗</a>
+</nav></header>
+<main class="wrap">
+<div class="lead">
+<div class="eyebrow">OPTICAL EMISSION SPECTROSCOPY</div>
+<h1>从 51 个光谱通道到两种温度</h1>
+<p class="muted">比较模型对 Massive OES 拟合温度的近似误差。测试集剔除了 103 条与训练集光谱完全相同的记录。</p>
+</div>
+<section class="card">
+<div class="bar">
+<div class="tabs" id="sets" aria-label="评估范围"></div>
+<div class="tabs" id="targets"><button data-t="rot">转动温度</button><button data-t="vib">振动温度</button></div>
+</div>
+<div class="grid">
+<div class="scroll">
+<h2 id="scope"></h2>
+<div class="summary" id="summary"></div>
+<table><thead><tr><th>切换模型</th><th>MAE (K)</th><th>RMSE (K)</th><th>R²</th></tr></thead>
+<tbody id="models"></tbody></table>
+</div>
+<div class="plot">
+<h3 id="histTitle"></h3>
+<p class="muted">预测值减拟合值，左侧偏低，右侧偏高</p>
+<div id="hist"></div>
+<p class="muted" id="tail"></p>
+</div></div>
+<p id="note" class="note"></p>
+</section>
+<section class="card">
+<div class="row">
+<h2>调整光谱，观察岭回归的响应</h2>
+<label>平均谱 <select id="source"></select></label></div>
+<div class="secondary">
+<div class="plot">
+<div id="signal"></div>
+<p class="muted">横轴为原始通道序号，纵轴为归一化强度。灰线为各组原始均值，青线为扰动后输入。橙色表示被修改的通道。</p>
+</div>
+<div class="box">
+<div class="row"><label>通道 <select id="channel"></select></label><button id="reset">恢复均值</button></div>
+<div id="point"></div>
+<input type="range" id="offset" min="-50" max="50" value="0" aria-label="强度变化，单位为千分之一">
+<div class="summary" id="response" aria-live="polite"></div>
+<p class="muted" id="status"></p>
+</div>
+</div>
+<details><summary>这项实验可以说明什么？</summary>
+<p>平均谱由一组样本按通道取均值得到。扰动单一通道后再将谱峰归一到 1，浏览器使用训练集拟合的岭回归系数计算输出。该输入是合成示例，局部敏感性不能解释因果关系。</p>
+<p>训练集按功率、氦流量和基底组合做五折交叉验证。主测试集按同谱去重，仍可能含训练中出现过的工况。间距和掺氧组各有独立的实验分布。负 R² 表示误差平方和超过在该组直接使用目标均值的结果。</p>
+</details>
+</section>
+</main>
+<footer class="wrap row"><span>原始研究　Gidon 等，2019 · <a href="https://github.com/Mesbah-Lab-UCB/Machine-Learning-for-Plasma-Diagnostics">Mesbah Lab 数据</a></span><span>离线分析 · 非仪器校准值</span></footer>
+<script type="application/json" id="payload">{"metrics":{"dev":{"mean":{"rot":{"n":1254.0,"mae":42.551,"rmse":52.66609,"r2":-0.03917,"bias":-0.0044,"p95":96.85974,"max":210.03057,"hist":[0,28,471,155,100,68,89,200,95,48]},"vib":{"n":1254.0,"mae":243.13981,"rmse":287.65476,"r2":-0.08091,"bias":0.04265,"p95":471.62677,"max":1019.98614,"hist":[46,299,18,13,45,76,84,560,113,0]}},"ridge":{"rot":{"n":1254.0,"mae":14.35523,"rmse":21.63498,"r2":0.82464,"bias":-0.1956,"p95":42.74392,"max":152.85508,"hist":[2,17,41,124,473,381,140,66,10,0]},"vib":{"n":1254.0,"mae":48.15508,"rmse":79.85156,"r2":0.91671,"bias":0.09257,"p95":156.91453,"max":725.66564,"hist":[3,13,40,93,419,536,111,30,9,0]}},"forest":{"rot":{"n":1254.0,"mae":14.44227,"rmse":22.38363,"r2":0.81229,"bias":0.44945,"p95":44.16855,"max":145.1806,"hist":[5,15,38,130,417,441,126,70,12,0]},"vib":{"n":1254.0,"mae":54.8693,"rmse":106.30016,"r2":0.85239,"bias":-5.91407,"p95":203.23556,"max":679.85995,"hist":[18,9,52,56,468,511,81,46,13,0]}},"mlp":{"rot":{"n":1254.0,"mae":14.57123,"rmse":24.08552,"r2":0.78266,"bias":-0.18361,"p95":51.27543,"max":147.17221,"hist":[9,19,28,99,496,407,119,57,20,0]},"vib":{"n":1254.0,"mae":51.74232,"rmse":97.62259,"r2":0.87551,"bias":-1.52904,"p95":195.1771,"max":706.40111,"hist":[5,24,37,69,443,544,79,33,20,0]}},"cnn":{"rot":{"n":1254.0,"mae":14.71047,"rmse":25.54771,"r2":0.75547,"bias":0.46259,"p95":51.84033,"max":165.84732,"hist":[9,21,28,84,453,461,122,55,20,1]},"vib":{"n":1254.0,"mae":55.27632,"rmse":101.2739,"r2":0.86602,"bias":1.76958,"p95":203.57429,"max":696.81121,"hist":[5,24,28,75,468,488,104,40,20,2]}}},"test":{"mean":{"rot":{"n":198.0,"mae":65.09928,"rmse":85.80419,"r2":-0.17501,"bias":33.11435,"p95":179.55372,"max":207.28122,"hist":[0,5,45,24,26,11,6,12,31,38]},"vib":{"n":198.0,"mae":252.69288,"rmse":327.75796,"r2":-0.01892,"bias":-44.6626,"p95":818.56427,"max":952.12927,"hist":[17,31,16,10,18,17,4,52,33,0]}},"ridge":{"rot":{"n":198.0,"mae":24.44827,"rmse":35.75185,"r2":0.796,"bias":-0.43185,"p95":69.59653,"max":196.1502,"hist":[1,9,17,29,40,52,24,18,7,1]},"vib":{"n":198.0,"mae":106.40098,"rmse":171.66555,"r2":0.72049,"bias":-28.41104,"p95":381.86487,"max":760.48877,"hist":[5,9,16,27,49,57,15,13,6,1]}},"forest":{"rot":{"n":198.0,"mae":22.63831,"rmse":32.79734,"r2":0.82833,"bias":-3.35982,"p95":65.48293,"max":195.70912,"hist":[0,8,28,21,56,47,15,18,4,1]},"vib":{"n":198.0,"mae":94.43541,"rmse":156.27078,"r2":0.76837,"bias":-28.01957,"p95":327.8772,"max":920.74417,"hist":[5,8,17,28,50,59,14,11,6,0]}},"mlp":{"rot":{"n":198.0,"mae":26.91312,"rmse":40.85871,"r2":0.73356,"bias":-2.76886,"p95":82.48792,"max":195.0797,"hist":[1,11,27,24,43,52,20,8,10,2]},"vib":{"n":198.0,"mae":97.49561,"rmse":161.61693,"r2":0.75225,"bias":-24.57591,"p95":371.25277,"max":828.33471,"hist":[4,9,15,24,64,47,16,14,4,1]}},"cnn":{"rot":{"n":198.0,"mae":24.51833,"rmse":35.74823,"r2":0.79605,"bias":1.04832,"p95":72.58129,"max":202.67456,"hist":[0,7,21,28,42,49,25,15,10,1]},"vib":{"n":198.0,"mae":94.77654,"rmse":154.32844,"r2":0.7741,"bias":-28.00383,"p95":326.47792,"max":825.32514,"hist":[5,7,19,20,48,62,22,12,3,0]}}},"distance":{"mean":{"rot":{"n":165.0,"mae":56.43712,"rmse":75.99532,"r2":-0.3575,"bias":-38.99902,"p95":157.99478,"max":326.42878,"hist":[15,33,38,20,24,9,4,13,9,0]},"vib":{"n":165.0,"mae":403.29129,"rmse":507.51148,"r2":-0.7346,"bias":-330.27169,"p95":1015.92927,"max":1070.92927,"hist":[48,49,11,12,8,3,5,28,1,0]}},"ridge":{"rot":{"n":165.0,"mae":31.55462,"rmse":47.82734,"r2":0.46233,"bias":-21.85481,"p95":100.32971,"max":255.1367,"hist":[4,19,27,27,52,20,6,7,3,0]},"vib":{"n":165.0,"mae":101.39622,"rmse":148.55422,"r2":0.85138,"bias":-55.69429,"p95":285.53939,"max":656.78692,"hist":[3,5,32,28,44,35,10,4,4,0]}},"forest":{"rot":{"n":165.0,"mae":44.15688,"rmse":68.41727,"r2":-0.10026,"bias":-36.57296,"p95":150.37622,"max":317.89114,"hist":[15,30,16,19,46,25,10,2,2,0]},"vib":{"n":165.0,"mae":195.31031,"rmse":259.28987,"r2":0.54723,"bias":87.53336,"p95":473.04567,"max":788.79479,"hist":[1,10,14,15,33,20,9,13,46,4]}},"mlp":{"rot":{"n":165.0,"mae":43.05044,"rmse":67.6715,"r2":-0.07641,"bias":-37.71685,"p95":146.62736,"max":325.98865,"hist":[14,32,19,11,56,23,5,4,1,0]},"vib":{"n":165.0,"mae":115.82402,"rmse":164.87541,"r2":0.81693,"bias":9.33488,"p95":335.98388,"max":640.06572,"hist":[3,7,9,25,35,33,17,29,7,0]}},"cnn":{"rot":{"n":165.0,"mae":37.9183,"rmse":62.91492,"r2":0.06959,"bias":-31.06021,"p95":152.88862,"max":310.2157,"hist":[14,18,23,17,54,29,5,3,2,0]},"vib":{"n":165.0,"mae":105.37781,"rmse":147.89413,"r2":0.8527,"bias":29.79018,"p95":292.57201,"max":504.69916,"hist":[1,6,6,21,29,44,20,30,8,0]}}},"oxygen":{"mean":{"rot":{"n":134.0,"mae":16.22675,"rmse":21.4846,"r2":-0.84901,"bias":-14.55841,"p95":43.96528,"max":72.51878,"hist":[0,2,18,36,54,24,0,0,0,0]},"vib":{"n":134.0,"mae":109.13122,"rmse":138.69103,"r2":-0.99263,"bias":97.8879,"p95":274.71573,"max":296.67073,"hist":[0,0,0,1,23,25,35,32,18,0]}},"ridge":{"rot":{"n":134.0,"mae":10.20279,"rmse":13.46293,"r2":0.27395,"bias":0.72374,"p95":26.04129,"max":49.88017,"hist":[0,0,2,15,40,62,15,0,0,0]},"vib":{"n":134.0,"mae":31.67909,"rmse":38.43336,"r2":0.84698,"bias":-3.86209,"p95":74.20772,"max":99.65816,"hist":[0,0,0,10,57,63,4,0,0,0]}},"forest":{"rot":{"n":134.0,"mae":19.39583,"rmse":23.55713,"r2":-1.22295,"bias":-17.82261,"p95":46.65018,"max":59.5162,"hist":[0,0,26,49,42,17,0,0,0,0]},"vib":{"n":134.0,"mae":92.5769,"rmse":124.10452,"r2":-0.59553,"bias":50.46969,"p95":223.77864,"max":521.97844,"hist":[0,0,5,15,24,37,22,27,3,1]}},"mlp":{"rot":{"n":134.0,"mae":11.23911,"rmse":14.9037,"r2":0.11024,"bias":-1.93378,"p95":31.77505,"max":51.84907,"hist":[0,0,7,15,45,58,7,2,0,0]},"vib":{"n":134.0,"mae":62.18582,"rmse":76.43751,"r2":0.39474,"bias":-23.00781,"p95":136.25485,"max":211.78941,"hist":[0,0,10,31,44,26,22,1,0,0]}},"cnn":{"rot":{"n":134.0,"mae":13.17933,"rmse":17.55244,"r2":-0.23413,"bias":-6.10428,"p95":35.84627,"max":51.42648,"hist":[0,0,15,22,39,49,9,0,0,0]},"vib":{"n":134.0,"mae":52.39893,"rmse":65.98475,"r2":0.54896,"bias":-14.0381,"p95":126.28374,"max":191.17731,"hist":[0,0,8,19,62,22,23,0,0,0]}}}},"spectra":{"dev":[0.025254968102073342,0.022344211531100472,0.021150542918660295,0.023165218293460965,0.02838580677830945,0.03500315685805423,0.041893157416267944,0.0489250502392345,0.05168337958532685,0.03510827496012763,0.026997329824561406,0.028699217304625223,0.03647728492822956,0.04762477113237637,0.06580398325358856,0.09110363157894737,0.12207864114832538,0.1503135087719298,0.16490007177033503,0.09598594577352473,0.037434864035087695,0.03573897607655507,0.04509509569377989,0.06835154306220098,0.10215456060606061,0.15437243221690589,0.22729211323763937,0.3191200318979265,0.41922253588516745,0.5066191467304625,0.5447948165869219,0.25149752791068575,0.061477048644338186,0.043119646730462535,0.05035590988835727,0.0700155159489634,0.10272535885167453,0.16151381977671445,0.2461201036682612,0.3792883014354069,0.5435339712918654,0.7356103827751196,0.8806849681020741,1.0,0.5325624082934601,0.1071694545454546,0.04440058293460929,0.03601604186602869,0.03643098995215312,0.037725079186602894,0.04762377567783091],"test":[0.046526913131313165,0.03902667757575758,0.037242068686868655,0.039310556565656546,0.046978797979797975,0.05208141363636364,0.05763221414141415,0.07144720000000003,0.07709768686868687,0.0614600904040404,0.05207864999999999,0.05475170050505049,0.060442823232323216,0.07106486868686866,0.08279555050505051,0.10606945454545456,0.14094724242424242,0.17412308080808075,0.18820956565656569,0.11684384343434341,0.05503350505050505,0.05254574242424247,0.058435204949494945,0.08879700505050506,0.12255264646464645,0.17207606060606073,0.2442817676767677,0.3302630808080806,0.43194777777777815,0.516217828282828,0.5648892424242422,0.28581777777777784,0.08078708585858588,0.06167461313131311,0.06777065707070709,0.08811611616161619,0.11803661111111116,0.17670585858585866,0.2569203030303031,0.3835776767676768,0.5443601515151515,0.7334328787878784,0.8711279292929293,0.999371515151515,0.5797484343434345,0.13286576767676767,0.0754576313131313,0.07132643232323232,0.0787422318181818,0.07853725101010103,0.1098162222222222],"distance":[0.0258562096969697,0.02279730121212122,0.02048556787878788,0.023910400000000012,0.03225334745454546,0.0407546127272727,0.049725193939393966,0.05907234545454539,0.0642429515151515,0.039882927272727256,0.025446018787878784,0.029794181757575772,0.04020660606060606,0.053486203636363625,0.07803547878787878,0.10980587272727266,0.14536342424242427,0.18002327272727273,0.20677352727272724,0.12383418787878793,0.04005600000000001,0.039716320606060576,0.050091921212121235,0.07461692363636362,0.10998066666666668,0.16525151515151515,0.23975427878787894,0.33563703030303027,0.44265981818181793,0.5399580606060606,0.6064987878787879,0.2868067878787878,0.06359952121212122,0.046655501212121225,0.054153818181818164,0.07656275757575755,0.11008895757575758,0.1690796363636363,0.2487953333333334,0.3768652727272728,0.5335319999999999,0.7185876363636364,0.8588178787878787,0.9999521818181818,0.5616655151515152,0.09677745454545454,0.03900321696969696,0.03134665939393938,0.030170743636363632,0.029097218787878795,0.03598135527272724],"oxygen":[0.011514246589552244,0.010129260522388054,0.010434735089552245,0.013733695149253733,0.01846629850746268,0.023643095522388056,0.0286469552238806,0.031873067164179106,0.03274457462686568,0.01812450970149253,0.01330615373134328,0.017571706716417904,0.026840865671641796,0.04126646268656716,0.06373945522388057,0.09090005970149252,0.1201447910447761,0.14501328358208956,0.1538723134328358,0.07477526119402987,0.02565529776119403,0.026596320895522392,0.03711087313432837,0.0597468134328358,0.09339409701492535,0.14778970149253723,0.22781410447761197,0.3220647014925373,0.42047335820895543,0.5015344029850745,0.5123872388059701,0.18906813432835812,0.043968552238805955,0.033697186567164195,0.042338977611940304,0.0641612462686567,0.10060755970149254,0.16628029850746262,0.2598038059701494,0.40819388059701506,0.5855397761194029,0.778642910447761,0.9224240298507462,1.0,0.4178770149253731,0.06432498507462686,0.025616014925373132,0.01789326791044775,0.0164326223880597,0.01544285753731344,0.01488496940298508]},"edges":[[-120,-60,-30,-15,0,15,30,60,120],[-500,-250,-125,-60,0,60,125,250,500]],"weights":[[12.815136221756685,60.32525401587028,-311.7092511013641,-84.1455379611977,-169.48688305717894,170.4950277381816,-6.308518287806661,-161.59375562685395,-90.65558975599325,-255.68232650713233,-146.67596482796685,-30.787107105942393,-54.02160372365785,-134.3479897519838,-9.160908392004185,-37.29104843274091,-92.981846274191,-31.820683911282227,-58.390088551395735,67.63410576757121,108.04608870709362,-160.88723330574888,133.2577598177944,171.6846867895239,150.35752393607984,116.01854089850613,-8.857530563694416,30.35676963065348,-91.40190171716648,117.81827384229511,-51.55193495832637,76.2952099459499,-6.758227559272998,80.72567636096902,102.84676525146934,290.21090985492856,57.56436676332269,243.49999621170426,408.13205637090095,193.70391749775496,107.82978059071614,-106.8198838976116,-62.46363786212778,2.994434279683571e-14,186.75967526417796,-51.90565632452966,-67.89895244266499,-137.26086994561402,-385.90079556299645,-125.38651478363072,-207.45025557268156],[385.49972738080425,-93.97352468866023,-213.50528714822755,410.7257944387987,104.50745659877371,-80.17639706332807,723.4574667362306,37.926854285282396,412.27781596626136,-18.494471079861768,271.5674540035342,-1128.3966866711564,-126.04297280586985,-525.1381566795112,-1149.8818212877677,836.6589288917343,396.7523160642831,320.90207533009493,166.82301633098717,652.050646128875,555.2339328436285,-425.7444942297406,17.467869743189375,509.70664621392297,370.04497369448404,813.2457863146572,565.4672726796729,978.4583806138861,916.0299736437102,1140.8688231396297,1432.9465204027263,311.5392865113535,-662.9361908382735,440.0302992971215,-316.3123236251657,-132.64128876102887,-305.03968877685884,-275.7614961849643,-297.48744340257036,-796.9325049029279,-554.1081104006632,-289.8746239601417,-678.3512407586517,-3.060794006046535e-14,-346.6874027048855,-276.51669963280864,244.4047265209711,288.654935137616,-1255.7592432676915,333.4400953203593,-889.137257226107]],"intercept":[271.8365245604035,2163.0710658702465],"low":[0.0021907,0.00014996,-0.005666,-0.00091866,0.0062154,0.0074507,0.0058124,0.015583,0.018325,0.0070055,-0.0023524,0.001445,0.0073693,0.020862,0.027211,0.045249,0.081845,0.10081,0.10844,0.056927,0.0067542,0.011939,0.023125,0.034155,0.067103,0.11391,0.17846,0.25687,0.34605,0.42558,0.4606,0.16722,0.029805,0.022125,0.028787,0.046912,0.069929,0.12858,0.20547,0.32186,0.46591,0.65644,0.78882,1.0,0.37052,0.048555,0.014513,0.0080622,0.0066935,0.0061057,0.0055834],"high":[0.20712,0.1741,0.1787,0.15803,0.17159,0.18312,0.17898,0.2165,0.21464,0.22291,0.22827,0.2093,0.22233,0.18219,0.20746,0.19842,0.25757,0.31425,0.3168,0.25757,0.18584,0.14109,0.18136,0.19873,0.22776,0.29664,0.36764,0.4339,0.56334,0.67509,0.75023,0.43922,0.21851,0.1659,0.17943,0.21249,0.20383,0.31425,0.36393,0.5115,0.63271,0.82804,0.97846,1.0,0.72923,0.28978,0.20517,0.25949,0.27903,0.28576,0.39547]}</script>
+<script>
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("payload").textContent);
+const sets={test:"主测试",dev:"分组验证",distance:"间距变化",oxygen:"掺氧变化"};
+const names={mean:"训练均值",ridge:"岭回归",forest:"随机森林",mlp:"MLP",cnn:"1D CNN"};
+const buttons=(d,k)=>Object.entries(d).map(([key,label])=>'<button data-'+k+'="'+key+'">'+label+'</button>').join("");
+const entries=Object.entries;
+let ds="test",target="rot",model="ridge";
+$("sets").innerHTML=buttons(sets,"ds");
+$("source").innerHTML=entries(sets).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join("");
+$("channel").innerHTML=Array.from({length:51},(_,i)=>'<option value="'+i+'">'+(i+1)+'</option>').join("");
+$("channel").value="30";
+const stat=(name,v)=>'<div><small>'+name+'</small><b class="stat">'+v+'</b></div>';
+const text=(x,y,v,anchor="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+v+'</text>';
+const line=(x,y,X,Y,c="#d8e3e6")=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+c+'"/>';
+const svg=(body,title,h)=>'<svg viewBox="0 0 470 '+h+'" role="img" aria-label="'+title+'">'+body+'</svg>';
+function compare(){
+ const group=data.metrics[ds], r=group[model][target], f=x=>x.toFixed(2);
+ $("scope").textContent=sets[ds]+" · "+r.n+" 条光谱";
+ $("summary").innerHTML=stat("MAE (K)",f(r.mae))+stat("RMSE (K)",f(r.rmse))+stat("R²",r.r2.toFixed(3));
+ $("models").innerHTML=entries(names).map(([k,n])=>{
+   const v=group[k][target];
+   return '<tr class="'+(k===model?"selected":"")+'"><td>'+buttons({[k]:n},"model")+'</td><td>'+f(v.mae)+'</td><td>'+f(v.rmse)+'</td><td>'+v.r2.toFixed(3)+'</td></tr>';
+ }).join("");
+ document.querySelectorAll("[data-ds],[data-t],[data-model]").forEach(el=>{
+   const d=el.dataset;
+   el.setAttribute("aria-pressed",d.ds===ds||d.t===target||d.model===model);
+ });
+ $("histTitle").textContent=names[model]+" · 残差分布 (K)";
+ const m=Math.max(...r.hist), bins=data.edges[target==="rot"?0:1];
+ let h=line(5,188,465,188)+line(235,16,235,188,"#658894");
+ r.hist.forEach((n,i)=>{
+    const x=5+i*46+3, y=188-149*n/m;
+    h+='<rect x="'+x+'" y="'+y+'" width="40" height="'+(188-y)+'" rx="3" fill="'+(i<5?"#177282":"#d49037")+'"/>'+text(x+20,y-7,n);
+    if(i<9) h+=text(x+43,205,bins[i]);
+ });
+ $("hist").innerHTML=svg(h,"按区间统计的预测残差",222);
+ $("tail").textContent="平均偏差 "+f(r.bias)+" K　·　绝对误差 P95 "+f(r.p95)+" K　·　最大 "+f(r.max)+" K";
+ const best=Object.keys(names).sort((a,b)=>group[a][target].mae-group[b][target].mae)[0];
+ $("note").textContent="当前分组中，"+names[best]+" 的平均绝对误差最低。"+({test:"198 条主测试光谱与训练集没有完全相同的输入，但部分工况相同。",dev:"37 个工况组合整组划分，每条训练光谱只在验证时计分一次。",distance:"间距变化实验的温度分布与训练集不同。请留意大误差和偏差方向。",oxygen:"掺氧变化实验中的温度分布较窄。请结合绝对误差解读 R²。"}[ds]);
+}
+function sensitivity(){
+ const mean=data.spectra[$("source").value], sample=mean.slice(), j=Number($("channel").value);
+ sample[j]+=Number($("offset").value)/1000;
+ const peak=Math.max(...sample), x=sample.map(v=>v/peak);
+ const X=i=>40+i*8.3, Y=v=>201-v*171;
+ let body="";
+ for(let k=0;k<=4;k++) body+=line(40,Y(k/4),455,Y(k/4))+text(32,Y(k/4)+4,(k/4).toFixed(2),"end");
+ for(let i=0;i<=50;i+=10)body+=text(X(i),228,i+1);
+ const curve=(v,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linejoin="round" points="'+v.map((t,i)=>X(i)+","+Y(t)).join(" ")+'"/>';
+ body+=curve(mean,"#b1c2c9")+curve(x,"#076373")+line(X(j),15,X(j),211,"#d49037")+'<circle r="5.5" fill="#d49037" cx="'+X(j)+'" cy="'+Y(x[j])+'"/>';
+ $("signal").innerHTML=svg(body,"平均谱和扰动后归一化光谱",245);
+ $("point").textContent="强度 "+mean[j].toFixed(4)+" → "+x[j].toFixed(4);
+ $("response").innerHTML=data.weights.map((w,t)=>stat(["转动温度 (K)","振动温度 (K)"][t],w.reduce((s,a,i)=>s+a*x[i],data.intercept[t]).toFixed(2))).join("");
+ const count=x.filter((v,i)=>v<data.low[i]-1e-9||v>data.high[i]+1e-9).length;
+ $("status").textContent=(count?count+" 个通道超出训练范围。":"各通道均在训练单列范围内。")+"此处使用平均谱演示，不计入评估。";
+}
+document.addEventListener("click",e=>{
+ const d=e.target.dataset;
+ if(d.ds)ds=d.ds;if(d.t)target=d.t;if(d.model)model=d.model;
+ if(d.ds||d.t||d.model)compare();
+});
+$("source").onchange=$("channel").onchange=$("reset").onclick=()=>{$("offset").value=0;sensitivity()};
+$("offset").oninput=sensitivity;
+compare();sensitivity();
+</script>
+</body></html>

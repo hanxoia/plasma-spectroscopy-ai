@@ -1,0 +1,13 @@
+tmp/
+data/*.csv
+data/*.part
+.venv*/
+build/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.pt
+.env
+.idea/
+.vscode/
+*.egg-info/

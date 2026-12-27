@@ -1,0 +1,17 @@
+{
+  "n_train": 1254,
+  "conditions": 37,
+  "evaluation_sizes": {
+    "dev": 1254,
+    "test": 198,
+    "distance": 165,
+    "oxygen": 134
+  },
+  "validation_rows": [
+    251,
+    251,
+    251,
+    251,
+    250
+  ]
+}

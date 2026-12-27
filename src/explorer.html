@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>N₂ 光谱温度诊断 · OES</title>
+<style>
+:root{--ink:#182a3e;--muted:#536778;--line:#d8e3e6;--accent:#076373;--soft:#e3f4f2;--warm:#d49037}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f2f5f6;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+.wrap{width:min(1140px,94vw);margin:auto}header{background:#142942;color:white}
+nav,.row,.summary,.tabs,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,.row,.bar{justify-content:space-between}nav{min-height:66px;padding:12px 0}
+nav strong{display:flex;align-items:center;gap:10px;font-size:18px}nav b{color:#91ede5}
+a{color:var(--accent);text-decoration:none}nav a{color:#a5f4f3}a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,34px);margin:4px 0;letter-spacing:-.04em}
+h2{font-size:19px}h3{font-size:15px}.eyebrow{color:var(--accent);font:bold 12px ui-monospace,monospace;letter-spacing:.1em}
+.muted,small{color:var(--muted);font-size:13px}.lead{padding:28px 0 21px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px;min-width:0}
+button,select,input{font:inherit}button,select{color:inherit;border:1px solid #b7cbce;background:#fff;padding:7px 11px;border-radius:7px;cursor:pointer}
+button:hover,button[aria-pressed=true],tr.selected td{background:var(--soft);color:var(--accent)}
+button[aria-pressed=true]{border-color:var(--accent);font-weight:bold}
+button:focus-visible,select:focus-visible{outline:3px solid #dda356}
+.summary{margin:16px 0;gap:30px}.stat{font:bold 25px/1.15 ui-monospace,monospace;display:block;margin-top:4px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:1.18fr 1fr;gap:25px;margin:19px 0 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:9px 7px;border-bottom:1px solid #e1e9eb}th{font-weight:500;color:var(--muted);font-size:13px}
+td:first-child,th:first-child{text-align:left}td button{padding:2px 5px;font-size:14px;border:none;background:transparent}
+.scroll{overflow-x:auto}.plot{min-width:0}.plot svg{width:100%;display:block}.plot text{font:12px ui-monospace,monospace;fill:var(--muted)}
+.note{margin-top:15px;padding:12px 15px;border-left:3px solid var(--warm);background:#fcf7ee;color:#59462c;font-size:14px}
+.secondary{display:grid;grid-template-columns:1.45fr 1fr;gap:24px;margin-top:20px}.box{background:#eff7f8;padding:18px;border-radius:9px;min-width:0}
+.box .summary{gap:15px;justify-content:space-between}.box b{font-size:21px}input[type=range]{width:100%;accent-color:var(--accent)}
+footer{font-size:13px;color:var(--muted);padding:0 0 26px}.tabs{gap:6px}.tabs button{font-size:14px}
+details{margin-top:12px;color:var(--muted);font-size:14px}summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details p{padding:7px 0}#status{margin-top:8px}#point{margin-top:10px;color:var(--accent);font-weight:500}
+@media(max-width:850px){.grid,.secondary{grid-template-columns:1fr;gap:16px}.summary{gap:18px}.card{padding:16px}.plot{max-width:620px;width:100%;margin:auto}}
+@media(max-width:520px){body{font-size:14px}.card{padding:14px 11px}.stat{font-size:20px}.tabs button{font-size:13px;padding:7px}
+nav strong{font-size:16px}.lead{padding:19px 0}.summary{justify-content:space-between;gap:9px}.muted,small{font-size:12px}
+td,th{padding:8px 4px;font-size:12px}td button{padding:2px 0;font-size:12px}h2{font-size:17px}.box{padding:13px}}
+</style>
+</head>
+<body>
+<header><nav class="wrap">
+<strong><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true"><path d="M0 25h5l4-8 3 8h4l4-15 3 15h6L34 2l4 23h6" fill="none" stroke="#8fe6dc" stroke-width="2.6" stroke-linejoin="round"/></svg><b>N₂</b> 光谱温度诊断</strong>
+<a href="https://github.com/hanxoia/plasma-spectroscopy-ai">GitHub · 复现代码 ↗</a>
+</nav></header>
+<main class="wrap">
+<div class="lead">
+<div class="eyebrow">OPTICAL EMISSION SPECTROSCOPY</div>
+<h1>从 51 个光谱通道到两种温度</h1>
+<p class="muted">比较模型对 Massive OES 拟合温度的近似误差。测试集剔除了 103 条与训练集光谱完全相同的记录。</p>
+</div>
+<section class="card">
+<div class="bar">
+<div class="tabs" id="sets" aria-label="评估范围"></div>
+<div class="tabs" id="targets"><button data-t="rot">转动温度</button><button data-t="vib">振动温度</button></div>
+</div>
+<div class="grid">
+<div class="scroll">
+<h2 id="scope"></h2>
+<div class="summary" id="summary"></div>
+<table><thead><tr><th>切换模型</th><th>MAE (K)</th><th>RMSE (K)</th><th>R²</th></tr></thead>
+<tbody id="models"></tbody></table>
+</div>
+<div class="plot">
+<h3 id="histTitle"></h3>
+<p class="muted">预测值减拟合值，左侧偏低，右侧偏高</p>
+<div id="hist"></div>
+<p class="muted" id="tail"></p>
+</div></div>
+<p id="note" class="note"></p>
+</section>
+<section class="card">
+<div class="row">
+<h2>调整光谱，观察岭回归的响应</h2>
+<label>平均谱 <select id="source"></select></label></div>
+<div class="secondary">
+<div class="plot">
+<div id="signal"></div>
+<p class="muted">横轴为原始通道序号，纵轴为归一化强度。灰线为各组原始均值，青线为扰动后输入。橙色表示被修改的通道。</p>
+</div>
+<div class="box">
+<div class="row"><label>通道 <select id="channel"></select></label><button id="reset">恢复均值</button></div>
+<div id="point"></div>
+<input type="range" id="offset" min="-50" max="50" value="0" aria-label="强度变化，单位为千分之一">
+<div class="summary" id="response" aria-live="polite"></div>
+<p class="muted" id="status"></p>
+</div>
+</div>
+<details><summary>这项实验可以说明什么？</summary>
+<p>平均谱由一组样本按通道取均值得到。扰动单一通道后再将谱峰归一到 1，浏览器使用训练集拟合的岭回归系数计算输出。该输入是合成示例，局部敏感性不能解释因果关系。</p>
+<p>训练集按功率、氦流量和基底组合做五折交叉验证。主测试集按同谱去重，仍可能含训练中出现过的工况。间距和掺氧组各有独立的实验分布。负 R² 表示误差平方和超过在该组直接使用目标均值的结果。</p>
+</details>
+</section>
+</main>
+<footer class="wrap row"><span>原始研究　Gidon 等，2019 · <a href="https://github.com/Mesbah-Lab-UCB/Machine-Learning-for-Plasma-Diagnostics">Mesbah Lab 数据</a></span><span>离线分析 · 非仪器校准值</span></footer>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("payload").textContent);
+const sets={test:"主测试",dev:"分组验证",distance:"间距变化",oxygen:"掺氧变化"};
+const names={mean:"训练均值",ridge:"岭回归",forest:"随机森林",mlp:"MLP",cnn:"1D CNN"};
+const buttons=(d,k)=>Object.entries(d).map(([key,label])=>'<button data-'+k+'="'+key+'">'+label+'</button>').join("");
+const entries=Object.entries;
+let ds="test",target="rot",model="ridge";
+$("sets").innerHTML=buttons(sets,"ds");
+$("source").innerHTML=entries(sets).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join("");
+$("channel").innerHTML=Array.from({length:51},(_,i)=>'<option value="'+i+'">'+(i+1)+'</option>').join("");
+$("channel").value="30";
+const stat=(name,v)=>'<div><small>'+name+'</small><b class="stat">'+v+'</b></div>';
+const text=(x,y,v,anchor="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+v+'</text>';
+const line=(x,y,X,Y,c="#d8e3e6")=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+c+'"/>';
+const svg=(body,title,h)=>'<svg viewBox="0 0 470 '+h+'" role="img" aria-label="'+title+'">'+body+'</svg>';
+function compare(){
+ const group=data.metrics[ds], r=group[model][target], f=x=>x.toFixed(2);
+ $("scope").textContent=sets[ds]+" · "+r.n+" 条光谱";
+ $("summary").innerHTML=stat("MAE (K)",f(r.mae))+stat("RMSE (K)",f(r.rmse))+stat("R²",r.r2.toFixed(3));
+ $("models").innerHTML=entries(names).map(([k,n])=>{
+   const v=group[k][target];
+   return '<tr class="'+(k===model?"selected":"")+'"><td>'+buttons({[k]:n},"model")+'</td><td>'+f(v.mae)+'</td><td>'+f(v.rmse)+'</td><td>'+v.r2.toFixed(3)+'</td></tr>';
+ }).join("");
+ document.querySelectorAll("[data-ds],[data-t],[data-model]").forEach(el=>{
+   const d=el.dataset;
+   el.setAttribute("aria-pressed",d.ds===ds||d.t===target||d.model===model);
+ });
+ $("histTitle").textContent=names[model]+" · 残差分布 (K)";
+ const m=Math.max(...r.hist), bins=data.edges[target==="rot"?0:1];
+ let h=line(5,188,465,188)+line(235,16,235,188,"#658894");
+ r.hist.forEach((n,i)=>{
+    const x=5+i*46+3, y=188-149*n/m;
+    h+='<rect x="'+x+'" y="'+y+'" width="40" height="'+(188-y)+'" rx="3" fill="'+(i<5?"#177282":"#d49037")+'"/>'+text(x+20,y-7,n);
+    if(i<9) h+=text(x+43,205,bins[i]);
+ });
+ $("hist").innerHTML=svg(h,"按区间统计的预测残差",222);
+ $("tail").textContent="平均偏差 "+f(r.bias)+" K　·　绝对误差 P95 "+f(r.p95)+" K　·　最大 "+f(r.max)+" K";
+ const best=Object.keys(names).sort((a,b)=>group[a][target].mae-group[b][target].mae)[0];
+ $("note").textContent="当前分组中，"+names[best]+" 的平均绝对误差最低。"+({test:"198 条主测试光谱与训练集没有完全相同的输入，但部分工况相同。",dev:"37 个工况组合整组划分，每条训练光谱只在验证时计分一次。",distance:"间距变化实验的温度分布与训练集不同。请留意大误差和偏差方向。",oxygen:"掺氧变化实验中的温度分布较窄。请结合绝对误差解读 R²。"}[ds]);
+}
+function sensitivity(){
+ const mean=data.spectra[$("source").value], sample=mean.slice(), j=Number($("channel").value);
+ sample[j]+=Number($("offset").value)/1000;
+ const peak=Math.max(...sample), x=sample.map(v=>v/peak);
+ const X=i=>40+i*8.3, Y=v=>201-v*171;
+ let body="";
+ for(let k=0;k<=4;k++) body+=line(40,Y(k/4),455,Y(k/4))+text(32,Y(k/4)+4,(k/4).toFixed(2),"end");
+ for(let i=0;i<=50;i+=10)body+=text(X(i),228,i+1);
+ const curve=(v,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linejoin="round" points="'+v.map((t,i)=>X(i)+","+Y(t)).join(" ")+'"/>';
+ body+=curve(mean,"#b1c2c9")+curve(x,"#076373")+line(X(j),15,X(j),211,"#d49037")+'<circle r="5.5" fill="#d49037" cx="'+X(j)+'" cy="'+Y(x[j])+'"/>';
+ $("signal").innerHTML=svg(body,"平均谱和扰动后归一化光谱",245);
+ $("point").textContent="强度 "+mean[j].toFixed(4)+" → "+x[j].toFixed(4);
+ $("response").innerHTML=data.weights.map((w,t)=>stat(["转动温度 (K)","振动温度 (K)"][t],w.reduce((s,a,i)=>s+a*x[i],data.intercept[t]).toFixed(2))).join("");
+ const count=x.filter((v,i)=>v<data.low[i]-1e-9||v>data.high[i]+1e-9).length;
+ $("status").textContent=(count?count+" 个通道超出训练范围。":"各通道均在训练单列范围内。")+"此处使用平均谱演示，不计入评估。";
+}
+document.addEventListener("click",e=>{
+ const d=e.target.dataset;
+ if(d.ds)ds=d.ds;if(d.t)target=d.t;if(d.model)model=d.model;
+ if(d.ds||d.t||d.model)compare();
+});
+$("source").onchange=$("channel").onchange=$("reset").onclick=()=>{$("offset").value=0;sensitivity()};
+$("offset").oninput=sensitivity;
+compare();sensitivity();
+</script>
+</body></html>
