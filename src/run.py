@@ -9,6 +9,7 @@ from sklearn.metrics import r2_score
 from threadpoolctl import threadpool_limits
 
 from .models import MODELS, Regressor
+from .screening import GuardedRidge, evaluate_screen
 from .spectra import DATA, conditions, evaluation, folds, training
 
 TARGETS = ("rot", "vib")
@@ -53,6 +54,8 @@ def run(folder=DATA, out=Path("build"), holdout=False):
     splits = list(folds(train))
     external = {}
     if holdout:
+        with threadpool_limits(limits=1):
+            guard = GuardedRidge().fit(train)
         for key in ("test", "distance", "oxygen"):
             external[key] = evaluation(train, key, folder)
     samples = {"dev": (train, source_ids), **external}
@@ -67,8 +70,6 @@ def run(folder=DATA, out=Path("build"), holdout=False):
             print(f"Fitting {name}", flush=True)
             preds, model = results_for(name, train, external, splits)
             predictions[name] = preds
-            if name == "ridge" and holdout:
-                ridge = model
             for dataset, pred in preds.items():
                 table, indices = samples[dataset]
                 for col, target in enumerate(TARGETS):
@@ -87,7 +88,9 @@ def run(folder=DATA, out=Path("build"), holdout=False):
     save(out / "worst.csv", diagnostics)
     if holdout:
         from .report import report
-        report(out, train, samples, predictions, scores, ridge)
+        reviews = evaluate_screen(guard, train, external)
+        save(out / "screening.csv", reviews)
+        report(out, train, samples, predictions, scores, guard, reviews)
     return scores
 
 

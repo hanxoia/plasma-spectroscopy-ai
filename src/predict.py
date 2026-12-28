@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from .models import MODELS, Regressor
+from .screening import GuardedRidge, PERCENTILES
 from .spectra import DATA, evaluation, training, validate
 
 
@@ -16,8 +17,12 @@ def main(argv=None):
     group.add_argument("--row", type=int, help="1-based position in the 198-spectrum test subset")
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--model", choices=MODELS, default="ridge")
+    parser.add_argument("--screen", type=int, choices=PERCENTILES,
+                        help="Ridge only: review above a training OOF distance percentile")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.screen and args.model != "ridge":
+        parser.error("--screen requires --model ridge")
     if args.out.exists() or args.out.suffix.lower() != ".csv":
         parser.error("--out must be a new .csv file")
     train, _ = training(args.data)
@@ -31,13 +36,28 @@ def main(argv=None):
         selection = slice(args.row - 1, args.row)
         x, ids = test[selection, :51], ids[selection]
     validate(x)
-    result = Regressor(args.model).fit(train[:, :51], train[:, 53:55]).predict(x)
+    header = ["source_row", "model", "Trot_K", "Tvib_K"]
+    if args.screen:
+        guard = GuardedRidge().fit(train)
+        policy = f"p{args.screen}"
+        checks = guard.predict(x, policy)
+        result = checks.prediction
+        header += ["decision", "distance", "limit", "outside_channels",
+                   "Trot_low_K", "Trot_high_K", "Tvib_low_K", "Tvib_high_K"]
+    else:
+        result = Regressor(args.model).fit(train[:, :51], train[:, 53:55]).predict(x)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     with args.out.open("x", newline="", encoding="utf-8") as f:
         out = csv.writer(f, lineterminator="\n")
-        out.writerow(["source_row", "model", "Trot_K", "Tvib_K"])
-        for row, (rot, vib) in zip(ids, result):
-            out.writerow([row, args.model, rot, vib])
+        out.writerow(header)
+        for i, (row, (rot, vib)) in enumerate(zip(ids, result)):
+            values = [row, args.model, rot, vib]
+            if args.screen:
+                dr, dv = guard.half_width
+                values += ["review" if checks.review[i] else "keep", checks.distance[i],
+                           guard.limits[policy], checks.outside[i],
+                           rot - dr, rot + dr, vib - dv, vib + dv]
+            out.writerow(values)
     print(f"Wrote {len(result)} predictions to {args.out}")
 
 

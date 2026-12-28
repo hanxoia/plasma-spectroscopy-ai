@@ -9,9 +9,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-def report(out, train, samples, predictions, scores, ridge):
+def report(out, train, samples, predictions, scores, guard, reviews):
     chart(out, scores)
-    weights, intercept = ridge.coefficients()
+    screening_chart(out, reviews)
+    weights, intercept = guard.ridge.coefficients()
     benchmark = {key: {} for key in samples}
     for row in scores:
         stats = benchmark[row["dataset"]].setdefault(row["model"], {})
@@ -32,9 +33,11 @@ def report(out, train, samples, predictions, scores, ridge):
     for key, (table, _) in samples.items():
         examples[key] = table[:, :51].mean(axis=0).tolist()
     demo = {"metrics": benchmark, "spectra": examples, "edges": edges,
+            "screen": {"rows": reviews, "limits": guard.limits,
+                       "center": guard.metric.center.tolist(),
+                       "precision": guard.metric.precision.tolist()},
             "weights": weights.tolist(), "intercept": intercept.tolist(),
-            "low": train[:, :51].min(axis=0).tolist(),
-            "high": train[:, :51].max(axis=0).tolist()}
+            "low": guard.low.tolist(), "high": guard.high.tolist()}
     template = Path(__file__).with_name("explorer.html").read_text(encoding="utf8")
     html = template.replace("__DATA__", json.dumps(demo, allow_nan=False, separators=(",", ":")))
     (out / "index.html").write_bytes(html.encode("utf-8"))
@@ -70,4 +73,44 @@ def chart(out, scores):
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper right", ncol=3,
                bbox_to_anchor=(.99, .977), frameon=False, fontsize=9)
     fig.savefig(out / "comparison.png", dpi=150, bbox_inches="tight", pad_inches=.18)
+    plt.close(fig)
+
+
+def screening_chart(out, reviews):
+    """Denominators and marginal coverage for the P90 review rule."""
+    sets = {"test": "Filtered test", "test_seen": "Seen conditions",
+            "test_unseen": "Unseen conditions", "distance": "Distance", "oxygen": "Oxygen"}
+    chosen = {row["dataset"]: row for row in reviews if row["policy"] == "p90"}
+    ink, muted = "#112f3d", "#4d6475"
+    fig, axes = plt.subplots(1, 3, figsize=(12.4, 4.4), sharey=True)
+    fig.subplots_adjust(left=.165, top=.73, bottom=.16, right=.98, wspace=.16)
+    fig.text(.028, .915, "Which spectra pass the review rule?", color=ink,
+             size=18, weight="bold")
+    fig.text(.028, .832, "Ridge   /   P90 spectral distance   /   coverage among retained spectra only",
+             size=11, color=muted)
+    for i, (ax, title, key) in enumerate(zip(
+        axes, ("Retained / total", "Rotational coverage", "Vibrational coverage"),
+        ("kept_pct", "rot_coverage_pct", "vib_coverage_pct"),
+    )):
+        ax.set_title(title, fontsize=11, loc="left", color=ink, weight="bold", pad=10)
+        for j, name in enumerate(sets):
+            row = chosen[name]
+            value = row[key]
+            length = value or 0
+            label = "n/a" if value is None else f"{value:.1f}%"
+            if i == 0:
+                label = f"{row['kept']} / {row['n']}"
+            shade = "#bb4d26" if name == "test_unseen" else "#087975" if i == 0 else "#3d648e"
+            ax.barh(j, 100, height=.48, color="#edf3f6")
+            ax.barh(j, length, height=.48, color=shade)
+            ax.text(103, j, label, color=shade, size=9, va="center", weight="bold")
+        if i:
+            ax.axvline(90, ls="--", lw=1, color=muted)
+        ax.spines[:].set_visible(False)
+        ax.set(xlim=(0, 143), ylim=(4.5, -.5), xticks=[], yticks=range(5))
+        ax.set_yticklabels(sets.values(), fontsize=10)
+        ax.tick_params(length=0, pad=10, colors=ink)
+    fig.text(.028, .044, "Seen and unseen are subsets of the filtered test. Dashed lines mark the 90% calibration reference.",
+             color=muted, fontsize=10)
+    fig.savefig(out / "screening.png", dpi=150, bbox_inches="tight", pad_inches=.18)
     plt.close(fig)

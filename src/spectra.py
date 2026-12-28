@@ -57,8 +57,12 @@ def evaluation(train, name, folder=DATA):
     return raw[keep], keep + 1
 
 
+def condition_keys(table):
+    return table[:, [51, 52, 55]]
+
+
 def conditions(table):
-    return np.unique(table[:, [51, 52, 55]], axis=0, return_inverse=True)[1].ravel()
+    return np.unique(condition_keys(table), axis=0, return_inverse=True)[1].ravel()
 
 
 def folds(table):

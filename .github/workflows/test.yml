@@ -26,3 +26,4 @@ jobs:
       - run: python -m src.fetch
       - run: python -m src.run --holdout
       - run: python -m src.predict --row 1 --model ridge --out build/sample.csv
+      - run: python -m src.predict --row 1 --screen 90 --out build/screened.csv

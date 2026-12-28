@@ -111,6 +111,7 @@ def test_run_boundaries_and_dashboard(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "evaluation", external)
     run.run(out=tmp_path / "dev")
     assert not seen
+    assert not (tmp_path / "dev" / "screening.csv").exists()
     out = tmp_path / "full"
     scores = run.run(out=out, holdout=True)
     assert seen == ["test", "distance", "oxygen"]
@@ -121,3 +122,16 @@ def test_run_boundaries_and_dashboard(tmp_path, monkeypatch):
     assert len(payload["weights"][0]) == 51
     assert "predictions.csv" not in html
     assert (out / "comparison.png").stat().st_size > 10000
+    assert (out / "screening.png").stat().st_size > 10000
+    with (out / "screening.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 5 * 8
+    guard = payload["screen"]
+    assert len(guard["rows"]) == len(rows)
+    assert all(r["n"] == 0 for r in guard["rows"] if r["dataset"] == "test_unseen")
+    # Independently replay the published quadratic form on new spectra.
+    test = example(20, seed=43)
+    delta = test[:, :51] - np.array(guard["center"])
+    scores = np.sqrt(np.einsum("ij,jk,ik->i", delta, guard["precision"], delta))
+    row = next(r for r in rows if r["dataset"] == "test" and r["policy"] == "p90")
+    assert int(row["kept"]) == (scores <= guard["limits"]["p90"]).sum()

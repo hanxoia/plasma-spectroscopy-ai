@@ -31,6 +31,15 @@ td:first-child,th:first-child{text-align:left}td button{padding:2px 5px;font-siz
 footer{font-size:13px;color:var(--muted);padding:0 0 26px}.tabs{gap:6px}.tabs button{font-size:14px}
 details{margin-top:12px;color:var(--muted);font-size:14px}summary{cursor:pointer;font-weight:600;color:var(--accent)}
 details p{padding:7px 0}#status{margin-top:8px}#point{margin-top:10px;color:var(--accent);font-weight:500}
+#review{scroll-margin-top:12px}#review .tabs{margin:14px 0}
+#review .grid{grid-template-columns:1.25fr 1fr;margin-top:12px}
+#review .reviewed{background:var(--soft);font-weight:600}
+#review .meter{height:10px;border-radius:4px;background:#dae6e8;margin:5px 0 13px;position:relative}
+.meter i{height:100%;display:block;border-radius:4px;background:var(--accent)}
+.meter.cover:after{content:"";position:absolute;left:90%;top:-3px;bottom:-3px;width:2px;background:#182a3e}
+.meter.cover i{background:#d49037}
+#decision{margin:10px 0 0;font-weight:600;color:var(--accent)}#decision.warn{color:#935218}
+@media(max-width:850px){#review .grid{grid-template-columns:1fr}}
 @media(max-width:850px){.grid,.secondary{grid-template-columns:1fr;gap:16px}.summary{gap:18px}.card{padding:16px}.plot{max-width:620px;width:100%;margin:auto}}
 @media(max-width:520px){body{font-size:14px}.card{padding:14px 11px}.stat{font-size:20px}.tabs button{font-size:13px;padding:7px}
 nav strong{font-size:16px}.lead{padding:19px 0}.summary{justify-content:space-between;gap:9px}.muted,small{font-size:12px}
@@ -47,6 +56,7 @@ td,th{padding:8px 4px;font-size:12px}td button{padding:2px 0;font-size:12px}h2{f
 <div class="eyebrow">OPTICAL EMISSION SPECTROSCOPY</div>
 <h1>从 51 个光谱通道到两种温度</h1>
 <p class="muted">比较模型对 Massive OES 拟合温度的近似误差。测试集剔除了 103 条与训练集光谱完全相同的记录。</p>
+<p><a href="#review">查看哪些光谱需要复核 ↓</a></p>
 </div>
 <section class="card">
 <div class="bar">
@@ -68,6 +78,35 @@ td,th{padding:8px 4px;font-size:12px}td button{padding:2px 0;font-size:12px}h2{f
 </div></div>
 <p id="note" class="note"></p>
 </section>
+<section class="card" id="review">
+<div class="row">
+<h2>哪些光谱需要复核？</h2>
+<label>岭回归评估组 <select id="reviewSet">
+<option value="test">主测试</option>
+<option value="test_seen">主测试 · 已见工况</option>
+<option value="test_unseen">主测试 · 未见工况</option>
+<option value="distance">间距变化</option>
+<option value="oxygen">掺氧变化</option>
+</select></label>
+</div>
+<div class="tabs" id="limits" aria-label="谱形距离阈值"><span class="muted">训练折外距离分位数</span></div>
+<div class="grid">
+<div class="scroll">
+<h3>保留样本上的平均绝对误差</h3>
+<table><thead><tr><th>复核依据</th><th>保留 / 总数</th><th>转动 (K)</th><th>振动 (K)</th></tr></thead>
+<tbody id="risk"></tbody></table>
+<details><summary>如何公平比较复核策略？</summary>
+<p>逐通道检查任一通道是否超出训练范围。联合谱形使用正则化马氏距离，超过训练折外阈值就复核。两者的复核量可能不同。</p>
+<p>表末两行控制复核量。在当前批次分别按最大的单通道标准化偏差和联合距离排序，各复核分数最高的 20%（向下取整）。排序只用光谱，不能直接用于单条输入。</p>
+</details>
+</div>
+<div class="box">
+<h3 id="policy"></h3>
+<div id="rates" aria-live="polite"></div>
+<p class="muted" id="bands"></p>
+</div></div>
+<p class="note" id="reviewNote"></p>
+</section>
 <section class="card">
 <div class="row">
 <h2>调整光谱，观察岭回归的响应</h2>
@@ -82,6 +121,7 @@ td,th{padding:8px 4px;font-size:12px}td button{padding:2px 0;font-size:12px}h2{f
 <div id="point"></div>
 <input type="range" id="offset" min="-50" max="50" value="0" aria-label="强度变化，单位为千分之一">
 <div class="summary" id="response" aria-live="polite"></div>
+<p id="decision" aria-live="polite"></p>
 <p class="muted" id="status"></p>
 </div>
 </div>
@@ -134,6 +174,30 @@ function compare(){
  const best=Object.keys(names).sort((a,b)=>group[a][target].mae-group[b][target].mae)[0];
  $("note").textContent="当前分组中，"+names[best]+" 的平均绝对误差最低。"+({test:"198 条主测试光谱与训练集没有完全相同的输入，但部分工况相同。",dev:"37 个工况组合整组划分，每条训练光谱只在验证时计分一次。",distance:"间距变化实验的温度分布与训练集不同。请留意大误差和偏差方向。",oxygen:"掺氧变化实验中的温度分布较窄。请结合绝对误差解读 R²。"}[ds]);
 }
+const screenData=data.screen;
+let policy="p90";
+$("limits").insertAdjacentHTML("beforeend",buttons(Object.fromEntries(
+  Object.keys(screenData.limits).map(k=>[k,k.toUpperCase()])),"limit"));
+function review(){
+ const group=$("reviewSet").value;
+ const get=(key,subset=group)=>screenData.rows.find(r=>r.dataset===subset&&r.policy===key);
+ const chosen=get(policy), label=policy.toUpperCase(), fmt=v=>v===null?"—":v.toFixed(2);
+ document.querySelectorAll("[data-limit]").forEach(el=>el.setAttribute("aria-pressed",el.dataset.limit===policy));
+ const names={all:"全部保留",range:"逐通道越界",[policy]:"联合谱形 "+label,batch_max:"等额 · 单通道",batch_joint:"等额 · 联合"};
+ $("risk").innerHTML=entries(names).map(([key,name])=>{
+   const r=get(key);
+   return '<tr class="'+(key===policy?"reviewed":"")+'"><td>'+name+'</td><td>'+r.kept+" / "+r.n+'</td><td>'+fmt(r.rot_mae_K)+'</td><td>'+fmt(r.vib_mae_K)+'</td></tr>';
+ }).join("");
+ const bar=(name,v,cls="")=>'<div class="row"><span>'+name+'</span><strong>'+(v===null?"—":fmt(v)+"%")+'</strong></div><div class="meter '+cls+'"><i style="width:'+(v||0)+'%"></i></div>';
+ $("policy").textContent=label+" · 距离大于 "+fmt(chosen.limit)+" 时复核";
+ $("rates").innerHTML=bar("保留率",chosen.kept_pct)+bar("转动温度覆盖率",chosen.rot_coverage_pct,"cover")+bar("振动温度覆盖率",chosen.vib_coverage_pct,"cover");
+ $("bands").textContent="保留样本中，拟合值落在预测值 ±"+fmt(chosen.rot_half_width_K)+" K、±"+fmt(chosen.vib_half_width_K)+" K 内的比例。黑线为训练折外误差带的 90% 参考值。";
+ const unseen=get(policy,"test_unseen");
+ const caution=group==="test"||group==="test_unseen"
+   ?"主测试的 "+unseen.n+" 条未见工况光谱中仅保留 "+unseen.kept+" 条。不能把保留集的低误差推广到新工况。"
+   :"改变工况后，训练折外的误差带没有 90% 覆盖保证。";
+ $("reviewNote").textContent="本组 "+chosen.n+" 条中需要复核 "+(chosen.n-chosen.kept)+" 条。"+caution;
+}
 function sensitivity(){
  const mean=data.spectra[$("source").value], sample=mean.slice(), j=Number($("channel").value);
  sample[j]+=Number($("offset").value)/1000;
@@ -148,15 +212,22 @@ function sensitivity(){
  $("point").textContent="强度 "+mean[j].toFixed(4)+" → "+x[j].toFixed(4);
  $("response").innerHTML=data.weights.map((w,t)=>stat(["转动温度 (K)","振动温度 (K)"][t],w.reduce((s,a,i)=>s+a*x[i],data.intercept[t]).toFixed(2))).join("");
  const count=x.filter((v,i)=>v<data.low[i]-1e-9||v>data.high[i]+1e-9).length;
+ const d=x.map((v,i)=>v-screenData.center[i]);
+ const square=screenData.precision.reduce((sum,row,i)=>sum+d[i]*row.reduce((s,w,j)=>s+w*d[j],0),0);
+ const distance=Math.sqrt(Math.max(0,square)), limit=screenData.limits[policy], flag=distance>limit;
+ $("decision").classList.toggle("warn",flag);
+ $("decision").textContent=(flag?"建议复核":"保留")+" · 谱形距离 "+distance.toFixed(2)+" / "+policy.toUpperCase()+" 阈值 "+limit.toFixed(2);
  $("status").textContent=(count?count+" 个通道超出训练范围。":"各通道均在训练单列范围内。")+"此处使用平均谱演示，不计入评估。";
 }
 document.addEventListener("click",e=>{
  const d=e.target.dataset;
  if(d.ds)ds=d.ds;if(d.t)target=d.t;if(d.model)model=d.model;
  if(d.ds||d.t||d.model)compare();
+ if(d.limit){policy=d.limit;review();sensitivity()}
 });
+$("reviewSet").onchange=review;
 $("source").onchange=$("channel").onchange=$("reset").onclick=()=>{$("offset").value=0;sensitivity()};
 $("offset").oninput=sensitivity;
-compare();sensitivity();
+compare();review();sensitivity();
 </script>
 </body></html>
