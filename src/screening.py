@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 
-from .models import Regressor
+from .models import Regressor, out_of_fold
 from .spectra import condition_keys, folds, validate
 
 PERCENTILES = (80, 90, 95, 99)
@@ -47,11 +47,11 @@ class GuardedRidge:
     def fit(self, train):
         x, y = train[:, :51], train[:, 53:55]
         distance = np.empty(len(x))
-        errors = np.empty_like(y, dtype=float)
-        for fit, valid in folds(train):
+        splits = list(folds(train))
+        for fit, valid in splits:
             distance[valid] = SpectralDistance().fit(x[fit]).score(x[valid])
-            ridge = Regressor("ridge").fit(x[fit], y[fit])
-            errors[valid] = np.abs(ridge.predict(x[valid]) - y[valid])
+        self.oof = out_of_fold("ridge", x, y, splits)
+        errors = np.abs(self.oof - y)
         self.half_width = np.quantile(errors, .90, axis=0, method="inverted_cdf")
         self.limits = {f"p{p}": float(np.percentile(distance, p, method="inverted_cdf"))
                        for p in PERCENTILES}

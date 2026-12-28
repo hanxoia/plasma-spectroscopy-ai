@@ -8,7 +8,7 @@ import numpy as np
 from sklearn.metrics import r2_score
 from threadpoolctl import threadpool_limits
 
-from .models import MODELS, Regressor
+from .models import MODELS, Regressor, out_of_fold
 from .screening import GuardedRidge, evaluate_screen
 from .spectra import DATA, conditions, evaluation, folds, training
 
@@ -26,16 +26,13 @@ def metrics(y, pred):
     }
 
 
-def results_for(name, train, external, splits):
+def results_for(name, train, external, splits, guard=None):
     x, y = train[:, :51], train[:, 53:55]
-    dev = np.full_like(y, np.nan)
-    for tr, val in splits:
-        model = Regressor(name).fit(x[tr], y[tr])
-        dev[val] = model.predict(x[val])
+    dev = guard.oof if guard is not None else out_of_fold(name, x, y, splits)
     results = {"dev": dev}
     if not external:
         return results, None
-    model = Regressor(name).fit(x, y)
+    model = guard.ridge if guard is not None else Regressor(name).fit(x, y)
     for key, (table, _) in external.items():
         results[key] = model.predict(table[:, :51])
     return results, model
@@ -53,6 +50,7 @@ def run(folder=DATA, out=Path("build"), holdout=False):
     train, source_ids = training(folder)
     splits = list(folds(train))
     external = {}
+    guard = None
     if holdout:
         with threadpool_limits(limits=1):
             guard = GuardedRidge().fit(train)
@@ -68,7 +66,8 @@ def run(folder=DATA, out=Path("build"), holdout=False):
     with threadpool_limits(limits=1):
         for name in MODELS:
             print(f"Fitting {name}", flush=True)
-            preds, model = results_for(name, train, external, splits)
+            preds, _ = results_for(name, train, external, splits,
+                                   guard if name == "ridge" else None)
             predictions[name] = preds
             for dataset, pred in preds.items():
                 table, indices = samples[dataset]

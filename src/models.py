@@ -90,3 +90,12 @@ class Regressor:
         w = self.fit_model.coef_ * self.outputs.scale_[:, None] / self.inputs.scale_
         b = self.outputs.inverse_transform(self.fit_model.intercept_[None, :])[0]
         return w, b - w @ self.inputs.mean_
+
+
+def out_of_fold(name, x, y, splits):
+    """Predict every training row once, with fold-local feature and target scales."""
+    prediction = np.full(y.shape, np.nan)
+    for fit, valid in splits:
+        model = Regressor(name).fit(x[fit], y[fit])
+        prediction[valid] = model.predict(x[valid])
+    return prediction
