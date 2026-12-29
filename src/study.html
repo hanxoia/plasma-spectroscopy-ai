@@ -92,7 +92,7 @@ function review(){
  const label={all:'全部',seen:'已见',unseen:'未见'};
  plot('漏掉的超带样本数 ↓',rows.map(r=>[method[r.method],r.missed]),'min',String);
  explain('<h2>单谱阈值 P90 · 另一个口径</h2>'+table(['范围','总数','送审','抓到','漏掉'],a.map(r=>[label[r.subset],r.n,r.sent,r.caught,r.missed]))+
- '<p>主测试的 42 条未见光谱来自 3 个工况。送审数量不能直接当作识别出的错误数。</p><small>标签来自 Massive OES 拟合，无法判定真实温度的绝对误差。</small>',
+ '<p>主测试有 42 条光谱来自 3 个未见工况。送审数量不能直接当作识别出的错误数。</p><small>标签来自 Massive OES 拟合，无法判定真实温度的绝对误差。</small>',
  '<p>各复核 '+rows[0].sent+' / '+rows[0].n+' 条。任一温度超带即计一次。</p>'+
  table(['排序','抓到','带内送审','保留超带率'],rows.map(r=>[method[r.method],r.caught,r.extra,pct(r.kept_risk)])),
  'e = max( |ΔTᵣ| / 31.70, |ΔTᵥ| / 105.10 )　·　e > 1 计为超带',

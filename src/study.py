@@ -39,7 +39,11 @@ def fit_features(train, kind):
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
 
-    model = make_pipeline(StandardScaler(), Ridge(alpha=10, solver="svd"))
+    from sklearn.compose import TransformedTargetRegressor
+
+    model = TransformedTargetRegressor(
+        regressor=make_pipeline(StandardScaler(), Ridge(alpha=10, solver="svd")),
+        transformer=StandardScaler())
     model.fit(features(train[:, :51], kind), train[:, 53:55])
     return lambda x: model.predict(features(x, kind))
 
@@ -73,9 +77,8 @@ def risk_scores(train, guard=None):
 
     def score(x):
         validate(x)
-        z = (x - guard.metric.center) / guard.metric.scale
         spread = np.std([member(x) for member in ensemble], axis=0)
-        return dict(distance=guard.metric.score(x), max_z=abs(z).max(1),
+        return dict(distance=guard.metric.score(x), max_z=guard.metric.max_z(x),
                     ensemble=(spread / scale).max(1), learned=risk.predict(x))
     return score
 
@@ -116,7 +119,9 @@ def benchmark(train, external):
         features_mae.append(dict(model=method, split="groups", rot=macro[0], vib=macro[1]))
         features_mae.append(dict(model=method, split="pooled",
                                  rot=errors[:, 0].mean(), vib=errors[:, 1].mean()))
-    fitted = {kind: fit_features(train, kind) for kind in grouped}
+    fitted = {kind: fit_features(train, kind) for kind in grouped if kind != "raw"}
+    fitted = {"raw": guard.ridge.predict, **fitted}
+    weights, _ = guard.ridge.coefficients()
     for name, table in external.items():
         x, y = table[:, :51], table[:, 53:55]
         result = guard.predict(x)
@@ -147,9 +152,9 @@ def benchmark(train, external):
                     features_mae.append(dict(model=method, split=name, rot=rot, vib=vib))
         for start in range(0, 51, 3):
             # Replace a block in normalized feature space. Do not rescale other channels.
-            masked = x.copy()
-            masked[:, start:start+3] = train[:, start:start+3].mean(0)
-            delta = abs(fitted["raw"](masked) - y) - error
+            block = slice(start, start+3)
+            correction = (train[:, block].mean(0) - x[:, block]) @ weights[:, block].T
+            delta = abs(result.prediction + correction - y) - error
             occlusion.append(dict(split=name, channels=f"ch{start+1:02d}–{start+3:02d}",
                                   rot=delta[:, 0].mean(), vib=delta[:, 1].mean()))
     return dict(risk=risk, stress=stress, occlusion=occlusion,

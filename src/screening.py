@@ -26,6 +26,10 @@ class SpectralDistance:
         self.precision = precision / np.outer(scaler.scale_, scaler.scale_)
         return self
 
+    def max_z(self, x):
+        validate(x)
+        return np.abs((x - self.center) / self.scale).max(axis=1)
+
     def score(self, x):
         validate(x)
         delta = x - self.center
@@ -82,7 +86,7 @@ def evaluate_screen(guard, train, external):
     for dataset, (table, _) in external.items():
         x = table[:, :51]
         result = guard.predict(x)
-        max_z = np.abs((x - guard.metric.center) / guard.metric.scale).max(axis=1)
+        max_z = guard.metric.max_z(x)
         all_rows = np.ones(len(table), dtype=bool)
         subsets = {dataset: all_rows}
         if dataset == "test":

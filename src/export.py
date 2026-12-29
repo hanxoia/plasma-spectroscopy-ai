@@ -5,7 +5,6 @@ import csv
 import json
 from pathlib import Path
 
-import numpy as np
 
 
 def publish(data, out):
@@ -21,10 +20,9 @@ def publish(data, out):
             writer = csv.DictWriter(file, fieldnames=list(rows[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
-        if name not in ("paths", "rolling", "trials", "by_group", "spatial_lots"):
+        if name not in ("by_group",):
             preview[name] = rows
-    payload = json.dumps(preview, default=lambda v: v.item() if isinstance(v, np.generic)
-                         else str(v), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    payload = json.dumps(preview, default=lambda v: v.item(), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     template = Path(__file__).with_name("study.html").read_text(encoding="utf-8")
     html = template.replace("@@TABLES@@", payload.replace("<", "\\u003c"))
     (out / "index.html").write_text(html, encoding="utf-8", newline="\n")
