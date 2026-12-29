@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光谱诊断 · PlasmaAI</title>
+<style>
+:root{--ink:#152e3d;--faint:#556b76;--teal:#006e65;--hair:#d4e2e0;--pale:#eef5f4;--rust:#a3451c}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f7;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1170px;margin:auto;padding:24px 4% 44px}
+header,nav,.row,#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+header{justify-content:space-between;padding:0 0 14px;border-bottom:1px solid var(--hair)}
+b{color:var(--teal)}small,.meta{color:var(--faint);font-size:13px}
+.mono,.number{font:600 14px/1.4 Consolas,monospace;font-variant-numeric:tabular-nums}
+.mono{letter-spacing:.08em;color:var(--teal)}h1{font-size:clamp(24px,3vw,37px);letter-spacing:-.04em;margin:20px 0 12px;line-height:1.35}
+h2{font-size:17px;margin:0 0 12px}p{margin:8px 0 14px}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--hair);background:white;border-radius:6px;padding:7px 13px;min-height:40px;max-width:100%}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+nav{gap:7px}button:hover,select:hover{border-color:var(--teal)}label{font-size:14px;color:var(--faint)}
+select{color:var(--ink);margin-left:6px}
+#controls{padding:14px 0}#controls:empty{padding:4px}
+section{background:white;border:1px solid var(--hair);border-radius:12px;padding:21px;min-width:0}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(78px,1fr) 1.75fr minmax(78px,.7fr);gap:10px;min-height:38px;border-bottom:1px solid #edf1f0}
+.number{text-align:right}.rail{height:11px;border-radius:2px;background:#edf3f3}
+.fill{height:100%;border-radius:2px;background:#76969c}.best .fill{background:var(--teal)}.best .number{color:var(--teal)}
+#detail{margin-top:15px}.guide{border-left:3px solid #108275;padding-left:18px;margin-top:18px}
+.formula{background:var(--pale);color:var(--teal);padding:12px;overflow-wrap:anywhere;font:600 15px/1.65 Consolas,monospace}
+svg{display:block;width:100%;max-width:295px;margin:0 auto 10px}canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated}
+details{border-top:1px solid var(--hair);padding:10px 0;margin-top:14px}summary{cursor:pointer;font-weight:650}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--hair)}th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--faint)}.scroll{overflow:auto}footer{margin-top:14px;color:var(--faint);font-size:13px}
+@media(max-width:760px){main{padding:16px 12px}.grid{display:block}section{padding:14px;margin-top:10px}
+.row{font-size:13px;grid-template-columns:88px 1fr 74px;gap:6px}.number{font-size:12px}
+button{font-size:13px;padding:6px 9px}select{padding:4px 6px}th,td{font-size:12px;padding:6px 4px}
+label{display:flex;align-items:center}header{font-size:12px}.mono{font-size:12px}#controls{padding:10px 0 0}}
+</style></head>
+<body><main>
+<header><strong>PlasmaAI　/　算法实验室</strong><span class="mono">C　·　光谱诊断</span></header>
+<h1 id="question"></h1><nav aria-label="切换实验"></nav><div id="controls"></div>
+<div class="grid"><section><h2 id="title"></h2><div id="bars" aria-live="polite"></div><div id="detail"></div></section>
+<section id="side"></section></div>
+<div class="guide"><b>推导与追问</b><p id="formula" class="formula"></p><div id="notes"></div>
+<details><summary id="ask"></summary><p id="answer"></p></details></div>
+<footer>公开光谱拟合标签　·　可离线使用　·　AI 辅助实现，数据由项目代码计算</footer>
+</main><script>
+"use strict";
+const data=@@TABLES@@;
+const $=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(1)+'%';
+const fmt=x=>x===0?'0':(Math.abs(x)<.0001?x.toExponential(2):x.toFixed(5));
+const value=id=>$(id).value;
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function plot(title,rows,better='min',format=fmt){
+ $('title').textContent=title;
+ const max=Math.max(...rows.map(r=>Math.abs(r[1])),1e-30);
+ const end=(better==='max'?Math.max:Math.min)(...rows.map(r=>r[1]));
+ $('bars').innerHTML=rows.map(([name,n])=>'<div class="row '+(better!=='none'&&end===n?'best':'')+'"><span>'+name+
+ '</span><div class="rail"><div class="fill" style="width:'+100*Math.abs(n)/max+'%"></div></div><span class="number">'+format(n)+'</span></div>').join('');
+}
+function explain(side,detail,formula,notes,ask,answer){
+ $('side').innerHTML=side;$('detail').innerHTML=detail;$('formula').textContent=formula;
+ $('notes').textContent=notes;$('ask').textContent=ask;$('answer').textContent=answer;
+}
+function setup(items){
+ const nav=document.querySelector('nav');
+ items.forEach(([label],i)=>{
+  const button=document.createElement('button');button.textContent=label;
+  button.onclick=()=>activate(i);nav.append(button);
+ });
+ function activate(index){
+  const [label,title,controls,render]=items[index];
+  [...nav.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)));
+  $('question').textContent=title;
+  $('controls').innerHTML=controls.map(([id,name,options])=>'<label>'+name+'<select id="'+id+'">'+
+   options.map(item=>{const [v,t]=Array.isArray(item)?item:[item,item];return '<option value="'+v+'">'+t+'</option>'}).join('')+'</select></label>').join('');
+  $('controls').onchange=render;document.querySelector('details').open=false;render();
+ }
+ window.openStudy=activate;activate(location.hash==='#B'&&items.length>1?1:0);
+}
+const sets=['dataset','评估集',[['test','去重主测试'],['distance','间距变化'],['oxygen','掺氧变化']]];
+const target=['goal','拟合目标',[['vib','振动温度'],['rot','转动温度']]];
+const method={distance:'联合距离',max_z:'单通道',ensemble:'模型分歧',learned:'误差排序器'};
+const kind={raw:'原始通道',shape:'通道与差分',bands:'分段统计'};
+function review(){
+ const s=value('dataset'),k=+value('capacity');
+ const rows=data.risk.filter(r=>r.split===s&&r.budget===k);
+ const a=data.screening.filter(r=>r.split===s);
+ const label={all:'全部',seen:'已见',unseen:'未见'};
+ plot('漏掉的超带样本数 ↓',rows.map(r=>[method[r.method],r.missed]),'min',String);
+ explain('<h2>单谱阈值 P90 · 另一个口径</h2>'+table(['范围','总数','送审','抓到','漏掉'],a.map(r=>[label[r.subset],r.n,r.sent,r.caught,r.missed]))+
+ '<p>主测试的 42 条未见光谱来自 3 个工况。送审数量不能直接当作识别出的错误数。</p><small>标签来自 Massive OES 拟合，无法判定真实温度的绝对误差。</small>',
+ '<p>各复核 '+rows[0].sent+' / '+rows[0].n+' 条。任一温度超带即计一次。</p>'+
+ table(['排序','抓到','带内送审','保留超带率'],rows.map(r=>[method[r.method],r.caught,r.extra,pct(r.kept_risk)])),
+ 'e = max( |ΔTᵣ| / 31.70, |ΔTᵥ| / 105.10 )　·　e > 1 计为超带',
+ '两种误差半宽由工况分组的训练折外残差估计。排序时只看输入，选定复核名单后才对照拟合温度。未送审样本的超带比例越低越好。',
+ '学习一个误差排序器会更好吗？',
+ '对照 20% 的复核预算。训练折外误差可以用作学习目标，但工况变化后误差分布会变。先和单通道最大标准化偏差比较，避免把多付出的复核成本算成模型收益。');
+}
+function stress(){
+ const s=value('dataset'),g=value('goal'),change=value('change');
+ const rows=data.stress.filter(r=>r.split===s&&r.change===change);
+ const grouped=data.features.filter(r=>r.split==='groups');
+ const delta=data.occlusion.filter(r=>r.split===s).sort((a,b)=>b[g]-a[g]);
+ plot('温度拟合 MAE · K ↓',rows.map(r=>[kind[r.model],r[g]]),'min',n=>n.toFixed(2));
+ explain('<h2>通道遮挡 · 原始通道岭回归</h2>'+table(['遮挡区间','MAE 变化 / K'],[...delta.slice(0,4),delta[16]].map(r=>[r.channels,(r[g]>0?'+':'')+r[g].toFixed(2)]))+
+ '<p class="meta">显示增幅最大的四段和最小的一段。在未扰动输入中，每次用训练均值替换三个通道。选择的扰动只用于左侧模型比较。</p>',
+ '<h2>逐工况留一 · 37 组等权</h2>'+table(['特征','转动 MAE','振动 MAE'],grouped.map(r=>[kind[r.model],r.rot.toFixed(2),r.vib.toFixed(2)])),
+ 'ΔMAEⱼ = MAE(替换第 j 段) − MAE(原谱)',
+ '依次比较原始 51 通道、原谱加一阶差分与分段特征、只用三段强度和峰值及段间比值。所有扰动固定原标签并重新归一化。没有逐通道波长标定表。',
+ '遮挡一个区域后误差降低，能删掉这段光谱吗？',
+ '不能据此确定。遮挡会改变特征之间的相关性。需要在训练集内重新选择特征、重训，再到独立工况验证。');
+}
+setup([['复核预算','同样的复核名额，谁能少漏掉大误差？',[sets,['capacity','预算',[20,0,10,30,40,50].map(n=>[n,n+'%'])]],review],
+ ['光谱扰动','光谱右移一个通道，误差会放大多少？',[sets,target,['change','输入',[['shift','右移一格'],['clean','原谱'],['blur','模糊'],['noise','噪声'],['drift','基线漂移']]]],stress]]);
+</script></body></html>

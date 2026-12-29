@@ -1,5 +1,9 @@
 # N₂ 发射光谱 · 转动温度和振动温度回归
 
+**[算法实验室](https://hanxoia.github.io/plasma-spectroscopy-ai/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
+
+在 198 条光谱中等额复核 39 条，单通道规则捕获 33 条超带，联合距离捕获 32 条。将输入右移一个通道，原谱岭回归的振动温度 MAE 从 106.40 升至 310.10 K。可切换扰动、特征和复核预算。
+
 Predict two fitted temperatures from 51 nitrogen emission channels. Compare linear, tree and neural regressors under grouped validation, exact spectral deduplication and distribution shifts.
 
 **[在线交互演示](https://hanxoia.github.io/plasma-spectroscopy-ai/)** · [数据版本与列定义](data/README.md) · [评估指标表](docs/metrics.csv) · [复核实验](docs/screening.csv) · [复现实验](#复现实验)

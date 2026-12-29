@@ -1,0 +1,6 @@
+split,subset,n,groups,sent,caught,missed,extra
+test,all,198,14,74,58,20,16
+test,seen,156,11,33,22,19,11
+test,unseen,42,3,41,36,1,5
+distance,all,165,56,47,38,43,9
+oxygen,all,134,1,10,0,2,10
