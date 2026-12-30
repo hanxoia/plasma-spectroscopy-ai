@@ -1,5 +1,9 @@
 # N₂ 发射光谱 · 转动温度和振动温度回归
 
+**[迁移验证实验台](https://hanxoia.github.io/plasma-spectroscopy-ai/transfer/)** · [算法推导与面试追问](docs/transfer_notes.md) · [评分约定](docs/transfer_protocol.md) · [逐项结果](docs/transfer/)
+
+新增独立来源的 129 条光谱。用同一对谱带做对照，同功率留档时求比更好，跨功率时两带积分的 MAE 更低。另对原双温度任务复算固定复核预算。
+
 **[算法实验室](https://hanxoia.github.io/plasma-spectroscopy-ai/study/)** · [推导与面试实验](docs/defense.md) · [结果表](docs/study/)
 
 在 198 条光谱中等额复核 39 条，单通道规则捕获 33 条超带，联合距离捕获 32 条。将输入右移一个通道，原谱岭回归的振动温度 MAE 从 106.40 升至 310.10 K。可切换扰动、特征和复核预算。

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨功率光谱与复核预算 · PlasmaAI</title>
+<style>
+:root{--ink:#152e3d;--faint:#556b76;--teal:#006e65;--hair:#d4e2e0;--pale:#eef5f4;--rust:#a3451c}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f7;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1170px;margin:auto;padding:24px 4% 44px}
+header,nav,.row,#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+header{justify-content:space-between;padding:0 0 14px;border-bottom:1px solid var(--hair)}
+b{color:var(--teal)}small,.meta{color:var(--faint);font-size:13px}
+.mono,.number{font:600 14px/1.4 Consolas,monospace;font-variant-numeric:tabular-nums}
+.mono{letter-spacing:.08em;color:var(--teal)}h1{font-size:clamp(24px,3vw,37px);letter-spacing:-.04em;margin:20px 0 12px;line-height:1.35}
+h2{font-size:17px;margin:0 0 12px}p{margin:8px 0 14px}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--hair);background:white;border-radius:6px;padding:7px 13px;min-height:40px;max-width:100%}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+nav{gap:7px}button:hover,select:hover{border-color:var(--teal)}label{font-size:14px;color:var(--faint)}
+select{color:var(--ink);margin-left:6px}
+#controls{padding:14px 0}#controls:empty{padding:4px}
+section{background:white;border:1px solid var(--hair);border-radius:12px;padding:21px;min-width:0}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(78px,1fr) 1.75fr minmax(78px,.7fr);gap:10px;min-height:38px;border-bottom:1px solid #edf1f0}
+.number{text-align:right}.rail{height:11px;border-radius:2px;background:#edf3f3}
+.fill{height:100%;border-radius:2px;background:#76969c}.best .fill{background:var(--teal)}.best .number{color:var(--teal)}
+#detail{margin-top:15px}.guide{border-left:3px solid #108275;padding-left:18px;margin-top:18px}
+.formula{background:var(--pale);color:var(--teal);padding:12px;overflow-wrap:anywhere;font:600 15px/1.65 Consolas,monospace}
+svg{display:block;width:100%;max-width:295px;margin:0 auto 10px}canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated}
+details{border-top:1px solid var(--hair);padding:10px 0;margin-top:14px}summary{cursor:pointer;font-weight:650}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--hair)}th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--faint)}.scroll{overflow:auto}footer{margin-top:14px;color:var(--faint);font-size:13px}
+@media(max-width:760px){main{padding:16px 12px}.grid{display:block}section{padding:14px;margin-top:10px}
+.row{font-size:13px;grid-template-columns:88px 1fr 74px;gap:6px}.number{font-size:12px}
+button{font-size:13px;padding:6px 9px}select{padding:4px 6px}th,td{font-size:12px;padding:6px 4px}
+label{display:flex;align-items:center}header{font-size:12px}.mono{font-size:12px}#controls{padding:10px 0 0}}
+</style></head>
+<body><main>
+<header><strong>PlasmaAI　/　算法实验室</strong><span class="mono">C　·　跨功率光谱与复核预算</span></header>
+<h1 id="question"></h1><nav aria-label="切换实验"></nav><div id="controls"></div>
+<div class="grid"><section><h2 id="title"></h2><div id="bars" aria-live="polite"></div><div id="detail"></div></section>
+<section id="side"></section></div>
+<div class="guide"><b>推导与追问</b><p id="formula" class="formula"></p><div id="notes"></div>
+<details><summary id="ask"></summary><p id="answer"></p></details></div>
+<footer>Zenodo 10694309 · COST 喷流与原温度任务分开评分　·　可离线使用　·　AI 辅助实现，数据由项目代码计算</footer>
+</main><script>
+"use strict";
+const data=@@TABLES@@;
+const $=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(1)+'%';
+const fmt=x=>x===0?'0':(Math.abs(x)<.0001?x.toExponential(2):x.toFixed(5));
+const value=id=>$(id).value;
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function plot(title,rows,better='min',format=fmt){
+ $('title').textContent=title;
+ const max=Math.max(...rows.map(r=>Math.abs(r[1])),1e-30);
+ const end=(better==='max'?Math.max:Math.min)(...rows.map(r=>r[1]));
+ $('bars').innerHTML=rows.map(([name,n])=>'<div class="row '+(better!=='none'&&end===n?'best':'')+'"><span>'+name+
+ '</span><div class="rail"><div class="fill" style="width:'+100*Math.abs(n)/max+'%"></div></div><span class="number">'+format(n)+'</span></div>').join('');
+}
+function explain(side,detail,formula,notes,ask,answer){
+ $('side').innerHTML=side;$('detail').innerHTML=detail;$('formula').textContent=formula;
+ $('notes').textContent=notes;$('ask').textContent=ask;$('answer').textContent=answer;
+}
+function setup(items){
+ const nav=document.querySelector('nav');
+ items.forEach(([label],i)=>{
+  const button=document.createElement('button');button.textContent=label;
+  button.onclick=()=>activate(i);nav.append(button);
+ });
+ function activate(index){
+  const [label,title,controls,render]=items[index];
+  [...nav.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)));
+  $('question').textContent=title;
+  $('controls').innerHTML=controls.map(([id,name,options])=>'<label>'+name+'<select id="'+id+'">'+
+   options.map(item=>{const [v,t]=Array.isArray(item)?item:[item,item];return '<option value="'+v+'">'+t+'</option>'}).join('')+'</select></label>').join('');
+  $('controls').onchange=render;document.querySelector('details').open=false;render();
+ }
+ window.openStudy=activate;activate(location.hash==='#B'&&items.length>1?1:0);
+}
+const tags={mean:'训练均值',ratio:'双谱带比',areas:'两带积分',raw:'原强度',contrast:'对数中心化',peak:'峰值归一',joint:'联合特征'};
+function cost(){
+ const s=value('split'),m=value('metric'),rows=data.summary.filter(r=>r.split===s).sort((a,b)=>a[m]-b[m]);
+ plot((m==='mae'?'平均绝对误差':'绝对误差 P90')+' · 百分点 ↓',rows.map(r=>[tags[r.method],r[m]]));
+ const score=(m,k)=>fmt(data.summary.find(r=>r.method===m&&r.split===k).mae);
+ explain('<h2>同功率与跨功率 MAE</h2>'+table(['输入','同功率','跨功率'],['ratio','areas','raw','contrast','joint','peak','mean'].map(k=>[tags[k],score(k,'same'),score(k,'shift')]))+
+ '<p>0.75 W 共有 21 个掺量档，三个重复同组留出。跨功率测试剔除了 15 条重叠工况，1.25 W 只有两个掺量档。</p>',
+ '<p>当前评分 <b>'+rows[0].n+' 条</b>。预测目标是氮气掺量百分数。误差 0.01 个百分点表示例如从 0.10% 预测为 0.11%。</p><small>原双温度任务见另一页签，两套数据没有共用温度标签。</small>',
+ 'R = ∫₃₃₃⁻³³⁸ I(λ) dλ / ∫₃₉₀⁻³⁹² I(λ) dλ',
+ '两带积分和双谱带比使用相同波段，可单独检验求比的贡献。原强度、对数中心化和峰值归一只取 365–385 nm。联合特征额外引入对数谱带比。',
+ '为什么不能说谱带比在另一台设备上也更准？',
+ '当前检验跨功率，仍使用同一台仪器。乘性增益可以在比值中相消，随波长变化的响应和加性漂移不会完全消掉。');
+}
+function review(){
+ const s=value('dataset'),m=value('rule');
+ const labels={max_z:'单通道',distance:'联合距离',ensemble:'模型分歧',learned:'误差排序器'};
+ const all=data.review.filter(r=>r.split===s),rows=all.filter(r=>r.rule===m);
+ plot('漏掉的超带样本数 ↓',rows.map(r=>[labels[r.method],r.missed]),'min',String);
+ explain('<h2>两种分配方式的捕获数</h2>'+table(['排序','全局','分组'],rows.map(r=>[labels[r.method],...['pooled','proportional'].map(k=>all.find(p=>p.method===r.method&&p.rule===k).caught)]))+
+ '<p>预算完全相同，按组分配时先切名额，再在组内排序。高风险集中在少数工况时，两种规则表现会分开。</p>',
+ table(['保留 MAE / K','转动','振动'],rows.map(r=>[labels[r.method],r.kept_rot.toFixed(2),r.kept_vib.toFixed(2)])),
+ '总名额 = ⌊N/5⌋　　每组先分 ⌊nɡ/5⌋，余数优先',
+ '每种规则送审 '+rows[0].sent+' 条。分组依据设备工况元数据，回归器仅接收 51 个光谱通道。评分时才使用温度拟合标签。',
+ '按组分名额有什么代价？','它保留了每组被复核的机会，但高风险工况可能分不到足够名额。只有一个组时，两种分配完全一致。');
+}
+setup([['独立光谱','换一档功率，哪些特征仍能推断掺氮量？',[
+ ['split','工况',[['shift','跨功率'],['same','0.75 W 留一档'],['0.25','0.25 W'],['0.50','0.50 W'],['1.00','1 W'],['1.25','1.25 W']]],
+ ['metric','指标',[['mae','MAE'],['p90','P90']]]],cost],
+ ['双温度复核','同样的复核预算，分组会漏掉更多样本吗？',[
+ ['dataset','评估集',[['test','去重主测试'],['distance','间距变化'],['oxygen','掺氧变化']]],
+ ['rule','名额',[['pooled','全局排序'],['proportional','按组分配']]]],review]]);
+</script></body></html>

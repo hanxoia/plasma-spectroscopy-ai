@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨功率光谱与复核预算 · PlasmaAI</title>
+<style>
+:root{--ink:#152e3d;--faint:#556b76;--teal:#006e65;--hair:#d4e2e0;--pale:#eef5f4;--rust:#a3451c}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f7;color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1170px;margin:auto;padding:24px 4% 44px}
+header,nav,.row,#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+header{justify-content:space-between;padding:0 0 14px;border-bottom:1px solid var(--hair)}
+b{color:var(--teal)}small,.meta{color:var(--faint);font-size:13px}
+.mono,.number{font:600 14px/1.4 Consolas,monospace;font-variant-numeric:tabular-nums}
+.mono{letter-spacing:.08em;color:var(--teal)}h1{font-size:clamp(24px,3vw,37px);letter-spacing:-.04em;margin:20px 0 12px;line-height:1.35}
+h2{font-size:17px;margin:0 0 12px}p{margin:8px 0 14px}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--hair);background:white;border-radius:6px;padding:7px 13px;min-height:40px;max-width:100%}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+nav{gap:7px}button:hover,select:hover{border-color:var(--teal)}label{font-size:14px;color:var(--faint)}
+select{color:var(--ink);margin-left:6px}
+#controls{padding:14px 0}#controls:empty{padding:4px}
+section{background:white;border:1px solid var(--hair);border-radius:12px;padding:21px;min-width:0}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(78px,1fr) 1.75fr minmax(78px,.7fr);gap:10px;min-height:38px;border-bottom:1px solid #edf1f0}
+.number{text-align:right}.rail{height:11px;border-radius:2px;background:#edf3f3}
+.fill{height:100%;border-radius:2px;background:#76969c}.best .fill{background:var(--teal)}.best .number{color:var(--teal)}
+#detail{margin-top:15px}.guide{border-left:3px solid #108275;padding-left:18px;margin-top:18px}
+.formula{background:var(--pale);color:var(--teal);padding:12px;overflow-wrap:anywhere;font:600 15px/1.65 Consolas,monospace}
+svg{display:block;width:100%;max-width:295px;margin:0 auto 10px}canvas{display:block;margin:12px auto;max-width:100%;image-rendering:pixelated}
+details{border-top:1px solid var(--hair);padding:10px 0;margin-top:14px}summary{cursor:pointer;font-weight:650}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--hair)}th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--faint)}.scroll{overflow:auto}footer{margin-top:14px;color:var(--faint);font-size:13px}
+@media(max-width:760px){main{padding:16px 12px}.grid{display:block}section{padding:14px;margin-top:10px}
+.row{font-size:13px;grid-template-columns:88px 1fr 74px;gap:6px}.number{font-size:12px}
+button{font-size:13px;padding:6px 9px}select{padding:4px 6px}th,td{font-size:12px;padding:6px 4px}
+label{display:flex;align-items:center}header{font-size:12px}.mono{font-size:12px}#controls{padding:10px 0 0}}
+</style></head>
+<body><main>
+<header><strong>PlasmaAI　/　算法实验室</strong><span class="mono">C　·　跨功率光谱与复核预算</span></header>
+<h1 id="question"></h1><nav aria-label="切换实验"></nav><div id="controls"></div>
+<div class="grid"><section><h2 id="title"></h2><div id="bars" aria-live="polite"></div><div id="detail"></div></section>
+<section id="side"></section></div>
+<div class="guide"><b>推导与追问</b><p id="formula" class="formula"></p><div id="notes"></div>
+<details><summary id="ask"></summary><p id="answer"></p></details></div>
+<footer>Zenodo 10694309 · COST 喷流与原温度任务分开评分　·　可离线使用　·　AI 辅助实现，数据由项目代码计算</footer>
+</main><script>
+"use strict";
+const data={"summary":[{"method":"areas","split":"same","n":63,"mae":0.01502917958991936,"p90":0.0288244608782784,"worst":0.03967067842243213},{"method":"areas","split":"shift","n":51,"mae":0.016911457314165233,"p90":0.02844484138843309,"worst":0.04182435977469795},{"method":"areas","split":"0.25","n":15,"mae":0.017726499551755752,"p90":0.02917253480144768,"worst":0.029972264569861046},{"method":"areas","split":"0.50","n":15,"mae":0.016940900936060058,"p90":0.021675257627599632,"worst":0.022195166389252674},{"method":"areas","split":"1.00","n":15,"mae":0.01756216854140171,"p90":0.04161723295799395,"worst":0.04182435977469795},{"method":"areas","split":"1.25","n":6,"mae":0.01317346459736069,"p90":0.013916856037889593,"worst":0.014365775044821505},{"method":"contrast","split":"same","n":63,"mae":0.009569520664909513,"p90":0.017348150141577534,"worst":0.028060557285642287},{"method":"contrast","split":"shift","n":51,"mae":0.046562394419321106,"p90":0.09468719559107983,"worst":0.1173461495127738},{"method":"contrast","split":"0.25","n":15,"mae":0.07258353123949866,"p90":0.10677119111531334,"worst":0.1173461495127738},{"method":"contrast","split":"0.50","n":15,"mae":0.030074354366914375,"p90":0.0465447778771872,"worst":0.055191267575178005},{"method":"contrast","split":"1.00","n":15,"mae":0.03872828688540557,"p90":0.06704636293765993,"worst":0.07157018901006407},{"method":"contrast","split":"1.25","n":6,"mae":0.042314921334682905,"p90":0.056547506190284307,"worst":0.05779818428516316},{"method":"joint","split":"same","n":63,"mae":0.009416438552001362,"p90":0.01700434138726672,"worst":0.028352210949490197},{"method":"joint","split":"shift","n":51,"mae":0.04537759949854795,"p90":0.09305098667889031,"worst":0.11496890834664344},{"method":"joint","split":"0.25","n":15,"mae":0.07073241136238075,"p90":0.1047061894823075,"worst":0.11496890834664344},{"method":"joint","split":"0.50","n":15,"mae":0.029374343665597182,"p90":0.04556452753238724,"worst":0.05405296170217708},{"method":"joint","split":"1.00","n":15,"mae":0.037791727291229676,"p90":0.06588521044396115,"worst":0.07021181462461001},{"method":"joint","split":"1.25","n":6,"mae":0.040963389939638474,"p90":0.05549411379910994,"worst":0.05673956869058372},{"method":"mean","split":"same","n":63,"mae":0.05500000000000001,"p90":0.09450000000000003,"worst":0.10500000000000001},{"method":"mean","split":"shift","n":51,"mae":0.06176470588235293,"p90":0.10000000000000002,"worst":0.10000000000000002},{"method":"mean","split":"0.25","n":15,"mae":0.05999999999999999,"p90":0.10000000000000002,"worst":0.10000000000000002},{"method":"mean","split":"0.50","n":15,"mae":0.05999999999999999,"p90":0.10000000000000002,"worst":0.10000000000000002},{"method":"mean","split":"1.00","n":15,"mae":0.05999999999999999,"p90":0.10000000000000002,"worst":0.10000000000000002},{"method":"mean","split":"1.25","n":6,"mae":0.07500000000000002,"p90":0.10000000000000002,"worst":0.10000000000000002},{"method":"peak","split":"same","n":63,"mae":0.01489308641901313,"p90":0.03141672564645674,"worst":0.03840785024815234},{"method":"peak","split":"shift","n":51,"mae":0.12639545665425064,"p90":0.19103666000848482,"worst":0.21187841760692205},{"method":"peak","split":"0.25","n":15,"mae":0.17105757862862933,"p90":0.19803649547292235,"worst":0.20992427808435957},{"method":"peak","split":"0.50","n":15,"mae":0.07384618049033614,"p90":0.10005946825975062,"worst":0.10323374736907961},{"method":"peak","split":"1.00","n":15,"mae":0.10859987912961713,"p90":0.13436109693694026,"worst":0.14595501705187502},{"method":"peak","split":"1.25","n":6,"mae":0.19060228593967402,"p90":0.209406005218327,"worst":0.21187841760692205},{"method":"ratio","split":"same","n":63,"mae":0.007882075012634602,"p90":0.01332720332517763,"worst":0.020650226810005418},{"method":"ratio","split":"shift","n":51,"mae":0.017912756890629156,"p90":0.0326560621523008,"worst":0.04467971317926578},{"method":"ratio","split":"0.25","n":15,"mae":0.022242857688204505,"p90":0.033380431605141946,"worst":0.0348418665491077},{"method":"ratio","split":"0.50","n":15,"mae":0.012951544803477766,"p90":0.019374749589746783,"worst":0.019603105786918568},{"method":"ratio","split":"1.00","n":15,"mae":0.02111181150673464,"p90":0.0443460581436058,"worst":0.04467971317926578},{"method":"ratio","split":"1.25","n":6,"mae":0.011492898574305523,"p90":0.013972053113369617,"worst":0.013997837001831034},{"method":"raw","split":"same","n":63,"mae":0.014363645611236731,"p90":0.02638002627881027,"worst":0.03850206668056674},{"method":"raw","split":"shift","n":51,"mae":0.019442887693996925,"p90":0.0338460280852472,"worst":0.04324687221772641},{"method":"raw","split":"0.25","n":15,"mae":0.022174711563168262,"p90":0.03299064769883532,"worst":0.0338460280852472},{"method":"raw","split":"0.50","n":15,"mae":0.022316264131530636,"p90":0.03947725853522887,"worst":0.04324687221772641},{"method":"raw","split":"1.00","n":15,"mae":0.014553392009486488,"p90":0.025188942971752237,"worst":0.0356766100452694},{"method":"raw","split":"1.25","n":6,"mae":0.0176536261385104,"p90":0.03327120116697691,"worst":0.03583340330366089}],"review":[{"split":"test","rule":"pooled","method":"distance","sent":39,"caught":32,"missed":46,"kept_rot":18.863152985196848,"kept_vib":71.50149888658821},{"split":"test","rule":"proportional","method":"distance","sent":39,"caught":14,"missed":64,"kept_rot":24.788749288354555,"kept_vib":104.41013884631775},{"split":"test","rule":"pooled","method":"max_z","sent":39,"caught":33,"missed":45,"kept_rot":18.804678862811073,"kept_vib":71.61464595467983},{"split":"test","rule":"proportional","method":"max_z","sent":39,"caught":14,"missed":64,"kept_rot":24.662687690282166,"kept_vib":112.51292089026047},{"split":"test","rule":"pooled","method":"ensemble","sent":39,"caught":29,"missed":49,"kept_rot":19.7610924021029,"kept_vib":74.52673303045331},{"split":"test","rule":"proportional","method":"ensemble","sent":39,"caught":16,"missed":62,"kept_rot":24.54745467888484,"kept_vib":105.1028111424108},{"split":"test","rule":"pooled","method":"learned","sent":39,"caught":22,"missed":56,"kept_rot":23.38369444849501,"kept_vib":99.64275246410709},{"split":"test","rule":"proportional","method":"learned","sent":39,"caught":18,"missed":60,"kept_rot":24.779307904970167,"kept_vib":103.27164313822242},{"split":"distance","rule":"pooled","method":"distance","sent":33,"caught":26,"missed":55,"kept_rot":29.203493554233077,"kept_vib":90.37996242319947},{"split":"distance","rule":"proportional","method":"distance","sent":33,"caught":17,"missed":64,"kept_rot":31.635407043277432,"kept_vib":100.33613984510953},{"split":"distance","rule":"pooled","method":"max_z","sent":33,"caught":29,"missed":52,"kept_rot":26.95258660358792,"kept_vib":90.54240547272353},{"split":"distance","rule":"proportional","method":"max_z","sent":33,"caught":16,"missed":65,"kept_rot":31.17938409452255,"kept_vib":104.15626022114792},{"split":"distance","rule":"pooled","method":"ensemble","sent":33,"caught":29,"missed":52,"kept_rot":25.82007936489357,"kept_vib":86.12885471074583},{"split":"distance","rule":"proportional","method":"ensemble","sent":33,"caught":19,"missed":62,"kept_rot":28.792770703518308,"kept_vib":99.46504217288452},{"split":"distance","rule":"pooled","method":"learned","sent":33,"caught":23,"missed":58,"kept_rot":28.51749487739925,"kept_vib":92.58805574361385},{"split":"distance","rule":"proportional","method":"learned","sent":33,"caught":15,"missed":66,"kept_rot":31.889745226455634,"kept_vib":105.48369851537285},{"split":"oxygen","rule":"pooled","method":"distance","sent":26,"caught":1,"missed":1,"kept_rot":9.189749221526656,"kept_vib":28.906652893423146},{"split":"oxygen","rule":"proportional","method":"distance","sent":26,"caught":1,"missed":1,"kept_rot":9.189749221526656,"kept_vib":28.906652893423146},{"split":"oxygen","rule":"pooled","method":"max_z","sent":26,"caught":0,"missed":2,"kept_rot":9.743050743205364,"kept_vib":30.455383712667647},{"split":"oxygen","rule":"proportional","method":"max_z","sent":26,"caught":0,"missed":2,"kept_rot":9.743050743205364,"kept_vib":30.455383712667647},{"split":"oxygen","rule":"pooled","method":"ensemble","sent":26,"caught":1,"missed":1,"kept_rot":8.88375871066381,"kept_vib":29.96326779538653},{"split":"oxygen","rule":"proportional","method":"ensemble","sent":26,"caught":1,"missed":1,"kept_rot":8.88375871066381,"kept_vib":29.96326779538653},{"split":"oxygen","rule":"pooled","method":"learned","sent":26,"caught":0,"missed":2,"kept_rot":10.635746942825792,"kept_vib":31.270804864075654},{"split":"oxygen","rule":"proportional","method":"learned","sent":26,"caught":0,"missed":2,"kept_rot":10.635746942825792,"kept_vib":31.270804864075654}]};
+const $=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(1)+'%';
+const fmt=x=>x===0?'0':(Math.abs(x)<.0001?x.toExponential(2):x.toFixed(5));
+const value=id=>$(id).value;
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function plot(title,rows,better='min',format=fmt){
+ $('title').textContent=title;
+ const max=Math.max(...rows.map(r=>Math.abs(r[1])),1e-30);
+ const end=(better==='max'?Math.max:Math.min)(...rows.map(r=>r[1]));
+ $('bars').innerHTML=rows.map(([name,n])=>'<div class="row '+(better!=='none'&&end===n?'best':'')+'"><span>'+name+
+ '</span><div class="rail"><div class="fill" style="width:'+100*Math.abs(n)/max+'%"></div></div><span class="number">'+format(n)+'</span></div>').join('');
+}
+function explain(side,detail,formula,notes,ask,answer){
+ $('side').innerHTML=side;$('detail').innerHTML=detail;$('formula').textContent=formula;
+ $('notes').textContent=notes;$('ask').textContent=ask;$('answer').textContent=answer;
+}
+function setup(items){
+ const nav=document.querySelector('nav');
+ items.forEach(([label],i)=>{
+  const button=document.createElement('button');button.textContent=label;
+  button.onclick=()=>activate(i);nav.append(button);
+ });
+ function activate(index){
+  const [label,title,controls,render]=items[index];
+  [...nav.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(index===i)));
+  $('question').textContent=title;
+  $('controls').innerHTML=controls.map(([id,name,options])=>'<label>'+name+'<select id="'+id+'">'+
+   options.map(item=>{const [v,t]=Array.isArray(item)?item:[item,item];return '<option value="'+v+'">'+t+'</option>'}).join('')+'</select></label>').join('');
+  $('controls').onchange=render;document.querySelector('details').open=false;render();
+ }
+ window.openStudy=activate;activate(location.hash==='#B'&&items.length>1?1:0);
+}
+const tags={mean:'训练均值',ratio:'双谱带比',areas:'两带积分',raw:'原强度',contrast:'对数中心化',peak:'峰值归一',joint:'联合特征'};
+function cost(){
+ const s=value('split'),m=value('metric'),rows=data.summary.filter(r=>r.split===s).sort((a,b)=>a[m]-b[m]);
+ plot((m==='mae'?'平均绝对误差':'绝对误差 P90')+' · 百分点 ↓',rows.map(r=>[tags[r.method],r[m]]));
+ const score=(m,k)=>fmt(data.summary.find(r=>r.method===m&&r.split===k).mae);
+ explain('<h2>同功率与跨功率 MAE</h2>'+table(['输入','同功率','跨功率'],['ratio','areas','raw','contrast','joint','peak','mean'].map(k=>[tags[k],score(k,'same'),score(k,'shift')]))+
+ '<p>0.75 W 共有 21 个掺量档，三个重复同组留出。跨功率测试剔除了 15 条重叠工况，1.25 W 只有两个掺量档。</p>',
+ '<p>当前评分 <b>'+rows[0].n+' 条</b>。预测目标是氮气掺量百分数。误差 0.01 个百分点表示例如从 0.10% 预测为 0.11%。</p><small>原双温度任务见另一页签，两套数据没有共用温度标签。</small>',
+ 'R = ∫₃₃₃⁻³³⁸ I(λ) dλ / ∫₃₉₀⁻³⁹² I(λ) dλ',
+ '两带积分和双谱带比使用相同波段，可单独检验求比的贡献。原强度、对数中心化和峰值归一只取 365–385 nm。联合特征额外引入对数谱带比。',
+ '为什么不能说谱带比在另一台设备上也更准？',
+ '当前检验跨功率，仍使用同一台仪器。乘性增益可以在比值中相消，随波长变化的响应和加性漂移不会完全消掉。');
+}
+function review(){
+ const s=value('dataset'),m=value('rule');
+ const labels={max_z:'单通道',distance:'联合距离',ensemble:'模型分歧',learned:'误差排序器'};
+ const all=data.review.filter(r=>r.split===s),rows=all.filter(r=>r.rule===m);
+ plot('漏掉的超带样本数 ↓',rows.map(r=>[labels[r.method],r.missed]),'min',String);
+ explain('<h2>两种分配方式的捕获数</h2>'+table(['排序','全局','分组'],rows.map(r=>[labels[r.method],...['pooled','proportional'].map(k=>all.find(p=>p.method===r.method&&p.rule===k).caught)]))+
+ '<p>预算完全相同，按组分配时先切名额，再在组内排序。高风险集中在少数工况时，两种规则表现会分开。</p>',
+ table(['保留 MAE / K','转动','振动'],rows.map(r=>[labels[r.method],r.kept_rot.toFixed(2),r.kept_vib.toFixed(2)])),
+ '总名额 = ⌊N/5⌋　　每组先分 ⌊nɡ/5⌋，余数优先',
+ '每种规则送审 '+rows[0].sent+' 条。分组依据设备工况元数据，回归器仅接收 51 个光谱通道。评分时才使用温度拟合标签。',
+ '按组分名额有什么代价？','它保留了每组被复核的机会，但高风险工况可能分不到足够名额。只有一个组时，两种分配完全一致。');
+}
+setup([['独立光谱','换一档功率，哪些特征仍能推断掺氮量？',[
+ ['split','工况',[['shift','跨功率'],['same','0.75 W 留一档'],['0.25','0.25 W'],['0.50','0.50 W'],['1.00','1 W'],['1.25','1.25 W']]],
+ ['metric','指标',[['mae','MAE'],['p90','P90']]]],cost],
+ ['双温度复核','同样的复核预算，分组会漏掉更多样本吗？',[
+ ['dataset','评估集',[['test','去重主测试'],['distance','间距变化'],['oxygen','掺氧变化']]],
+ ['rule','名额',[['pooled','全局排序'],['proportional','按组分配']]]],review]]);
+</script></body></html>
