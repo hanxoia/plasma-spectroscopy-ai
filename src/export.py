@@ -47,7 +47,7 @@ def verify_table(reference, actual):
     with reference.open(encoding="utf8") as f, actual.open(encoding="utf8") as g:
         for n, (expected, got) in enumerate(zip(csv.reader(f), csv.reader(g), strict=True), 1):
             if not all(match(a, b) for a, b in zip(expected, got, strict=True)):
-                raise ValueError(f"Mismatch in {reference.name} row {n}")
+                raise ValueError(f"Mismatch in {reference.name} row {n} expected {expected}, got {got}")
 
 
 def transfer(make_tables, hidden):

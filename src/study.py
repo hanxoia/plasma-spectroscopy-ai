@@ -62,7 +62,13 @@ def group_predictions(train):
     return predictions
 
 
-def risk_scores(train, guard=None):
+def scaled_error(prediction, truth, scale, decimals=None):
+    """Round only the optional ranker's training target, never the evaluation."""
+    target = np.max(abs(prediction - truth) / scale, axis=1)
+    return target if decimals is None else np.round(target, decimals)
+
+
+def risk_scores(train, guard=None, *, decimals=None):
     """Fit a risk ranking from grouped out-of-fold errors. Test labels are absent."""
     from sklearn.ensemble import ExtraTreesRegressor
     from .screening import GuardedRidge
@@ -70,7 +76,7 @@ def risk_scores(train, guard=None):
 
     guard = guard or GuardedRidge().fit(train)
     scale = np.maximum(guard.half_width, 1e-8)
-    target = np.max(abs(guard.oof - train[:, 53:55]) / scale, axis=1)
+    target = scaled_error(guard.oof, train[:, 53:55], scale, decimals)
     risk = ExtraTreesRegressor(n_estimators=96, min_samples_leaf=8, random_state=42,
                                n_jobs=1).fit(train[:, :51], target)
     ensemble = [fit_features(train[tr], "raw") for tr, _ in folds(train)]

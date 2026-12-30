@@ -69,3 +69,14 @@ def test_two_band_controls_separate_wavelengths_from_representation():
     baseline = shifted(area, 'areas')
     assert len(baseline) == 51
     assert not np.allclose(baseline, shifted(scaled, 'areas'))
+
+
+def test_review_training_targets_ignore_solver_noise_only_at_requested_precision():
+    from src.study import scaled_error
+    y = np.array([[1.0, 2.0], [1.0, 2.0]])
+    pred = y + [[1.2345672, .1], [.3, 3.0000002]]
+    scale = np.array([1., 2.])
+    raw = scaled_error(pred, y, scale)
+    np.testing.assert_allclose(raw, [1.2345672, 1.5000001], atol=1e-12, rtol=0)
+    for delta in (0., 1e-10, -1e-10):
+        np.testing.assert_array_equal(scaled_error(pred + delta, y, scale, 6), [1.234567, 1.5])

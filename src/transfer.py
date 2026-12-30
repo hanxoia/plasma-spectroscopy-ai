@@ -69,7 +69,8 @@ def temperature_audit():
     from .study import risk_scores
     train, _ = training()
     guard = GuardedRidge().fit(train)
-    score = risk_scores(train, guard)
+    # Tree split ties can amplify last-bit differences between BLAS kernels.
+    score = risk_scores(train, guard, decimals=6)
     rows = []
     for split in ("test", "distance", "oxygen"):
         table, _ = evaluation(train, split)
